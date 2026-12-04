@@ -2,17 +2,19 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/require";
 import { createClient } from "@/lib/supabase/server";
 import { responseUpdateSchema, decisionSchema } from "@/lib/domain/validation";
 import { calculateInherentRisk } from "@/lib/domain/scoring";
+import { assessmentCompleteness, canTransition } from "@/lib/domain/workflow";
 import { writeAudit } from "@/lib/data/queries";
 import { actionError, actionSuccess, type ActionState } from "@/lib/action-state";
 
 export async function issueAssessment(_state: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const session = await requireSession("assessment.issue");
-    const parsed = z.object({ vendorId: z.uuid(), dueDate: z.iso.date() }).safeParse({
+    const parsed = z.object({ vendorId: z.guid(), dueDate: z.iso.date() }).safeParse({
       vendorId: formData.get("vendorId"),
       dueDate: formData.get("dueDate") || undefined,
     });
@@ -125,26 +127,56 @@ export async function updateResponse(_state: ActionState, formData: FormData): P
 }
 
 export async function submitAssessment(_state: ActionState, formData: FormData): Promise<ActionState> {
+  let submittedAssessmentId: string | null = null;
   try {
     const session = await requireSession("response.update");
-    const parsed = z.object({ assessmentId: z.uuid() }).safeParse({ assessmentId: formData.get("assessmentId") });
+    const parsed = z.object({ assessmentId: z.guid() }).safeParse({ assessmentId: formData.get("assessmentId") });
     if (!parsed.success) return actionError(new Error("Invalid assessment."));
     const supabase = await createClient();
+    const [{ data: assessment, error: assessmentError }, { data: questions, error: questionError }, { data: responses, error: responseError }] =
+      await Promise.all([
+        supabase.from("assessment").select("id, status").eq("id", parsed.data.assessmentId).maybeSingle(),
+        supabase.from("question").select("id, prompt"),
+        supabase.from("response").select("question_id, answer").eq("assessment_id", parsed.data.assessmentId),
+      ]);
+    if (assessmentError || questionError || responseError) {
+      return actionError(assessmentError ?? questionError ?? responseError);
+    }
+    if (!assessment) return actionError(new Error("Assessment not found or not available to your account."));
+    if (assessment.status !== "draft" || !canTransition("draft", "vendor_complete")) {
+      return actionError(new Error("Only a draft assessment can be submitted."));
+    }
+    const completeness = assessmentCompleteness(
+      (questions ?? []).map((question) => ({
+        questionId: question.id,
+        prompt: question.prompt,
+        answer: responses?.find((response) => response.question_id === question.id)?.answer ?? null,
+      })),
+    );
+    if (!completeness.complete) {
+      return actionError(
+        new Error(`Answer all ${completeness.total} questions before submission. Missing: ${completeness.missing.join("; ")}.`),
+      );
+    }
+
     const { data, error } = await supabase
       .from("assessment")
-      .update({ status: "vendor_complete", updated_at: new Date().toISOString() })
+      .update({ status: "vendor_complete", submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq("id", parsed.data.assessmentId)
       .eq("status", "draft")
       .select("id")
       .maybeSingle();
     if (error) return actionError(error);
-    if (!data) return actionError(new Error("Only a draft assessment can be submitted, and only once."));
+    if (!data) return actionError(new Error("The assessment changed while submitting. Reload and try again."));
     await writeAudit(supabase, session.userId, "assessment.submitted", "assessment", parsed.data.assessmentId, {});
     revalidatePath(`/assessments/${parsed.data.assessmentId}`);
-    return actionSuccess("Assessment submitted for review.");
+    submittedAssessmentId = parsed.data.assessmentId;
   } catch (error) {
     return actionError(error);
   }
+  // Redirect outside try/catch so the Next.js redirect sentinel is not swallowed.
+  if (submittedAssessmentId) redirect(`/assessments/${submittedAssessmentId}?submitted=1`);
+  return actionSuccess("Assessment submitted for review.");
 }
 
 export async function saveRecommendation(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -152,7 +184,7 @@ export async function saveRecommendation(_state: ActionState, formData: FormData
     const session = await requireSession("recommendation.submit");
     const parsed = z
       .object({
-        assessmentId: z.uuid(),
+        assessmentId: z.guid(),
         rationale: z.string().trim().min(10),
         recommendation: z.enum(["approve", "conditional", "on_hold", "reject"]),
       })
@@ -227,7 +259,47 @@ export async function saveRecommendation(_state: ActionState, formData: FormData
   }
 }
 
+export async function requestChanges(_state: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const session = await requireSession("recommendation.submit");
+    const parsed = z
+      .object({
+        assessmentId: z.guid(),
+        reason: z.string().trim().min(5),
+      })
+      .safeParse({
+        assessmentId: formData.get("assessmentId"),
+        reason: formData.get("reason"),
+      });
+    if (!parsed.success) return actionError(new Error("Record a reason of at least 5 characters."));
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("assessment")
+      .update({
+        status: "draft",
+        submitted_at: null,
+        reviewer_rationale: parsed.data.reason,
+        recommendation_by: session.userId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", parsed.data.assessmentId)
+      .in("status", ["vendor_complete", "in_review"])
+      .select("id")
+      .maybeSingle();
+    if (error) return actionError(error);
+    if (!data) return actionError(new Error("Only a submitted or in-review assessment can be returned to the vendor."));
+    await writeAudit(supabase, session.userId, "assessment.changes_requested", "assessment", parsed.data.assessmentId, {
+      reason: parsed.data.reason,
+    });
+    revalidatePath(`/assessments/${parsed.data.assessmentId}`);
+    return actionSuccess("Assessment returned to the vendor for completion. Prior decision history is unchanged.");
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
 export async function recordDecision(_state: ActionState, formData: FormData): Promise<ActionState> {
+  let decidedAssessmentId: string | null = null;
   try {
     const session = await requireSession("decision.record");
     const parsed = decisionSchema.safeParse({
@@ -295,10 +367,12 @@ export async function recordDecision(_state: ActionState, formData: FormData): P
     });
     revalidatePath(`/assessments/${parsed.data.assessmentId}`);
     revalidatePath(`/vendors/${assessment.vendor_id}`);
-    return actionSuccess("Human decision recorded.");
+    decidedAssessmentId = parsed.data.assessmentId;
   } catch (error) {
     return actionError(error);
   }
+  if (decidedAssessmentId) redirect(`/assessments/${decidedAssessmentId}?decided=1`);
+  return actionSuccess("Human decision recorded.");
 }
 
 export async function triggerReassessment(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -306,7 +380,7 @@ export async function triggerReassessment(_state: ActionState, formData: FormDat
     const session = await requireSession("assessment.issue");
     const parsed = z
       .object({
-        vendorId: z.uuid(),
+        vendorId: z.guid(),
         reason: z.string().trim().min(5),
         dueDate: z.iso.date().optional(),
       })

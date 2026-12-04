@@ -48,8 +48,8 @@ export async function reviewEvidence(_state: ActionState, formData: FormData): P
     const session = await requireSession("evidence.review");
     const parsed = z
       .object({
-        evidenceId: z.uuid(),
-        vendorId: z.uuid(),
+        evidenceId: z.guid(),
+        vendorId: z.guid(),
         status: z.enum(["submitted", "verified", "rejected", "clarification"]),
         reviewerNote: z.string().optional(),
       })
@@ -83,7 +83,7 @@ export async function linkEvidence(_state: ActionState, formData: FormData): Pro
   try {
     const session = await requireSession("response.update");
     const parsed = z
-      .object({ responseId: z.uuid(), evidenceId: z.uuid(), assessmentId: z.uuid() })
+      .object({ responseId: z.guid(), evidenceId: z.guid(), assessmentId: z.guid() })
       .safeParse({
         responseId: formData.get("responseId"),
         evidenceId: formData.get("evidenceId"),

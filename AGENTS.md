@@ -1,251 +1,162 @@
-# VRAP — Agent Engineering Instructions
+# VRAP — Persistent Agent Instructions
 
-> **Purpose:** This file is the always-on engineering contract for every AI coding agent working on the Vendor Risk Assessment Portal (VRAP). Follow it before making code, database, GitHub, or deployment changes.
+> **Mission:** Complete and verify the existing Vendor Risk Assessment Portal (VRAP) application end to end. This is an existing codebase, not a greenfield build. Preserve working behavior, inspect every current module, and close the gap between visible UI and real, authorized, persistent behavior.
 >
-> **Repository filename:** Keep this file named exactly `AGENTS.md` at the repository root. OpenCode discovers this filename. Do not rename it to `AGENTS.MD`.
+> Keep this file at the repository root as exactly `AGENTS.md` for OpenCode. Read it before every task.
 
-## 1. Mission and definition of done
+## 1. The objective: finish the existing application, do not rebuild it
 
-Build VRAP into a reliable, auditable web prototype for third-party cybersecurity risk assessment and operational resilience. VRAP connects vendor profiles, business-service dependencies, assessment responses, evidence metadata, transparent risk calculations, resilience readiness, human decisions, exceptions, remediation, reassessment, and reporting.
+The repository already contains a Next.js/React/TypeScript VRAP prototype with routes, seed data, a persona-selection demo sign-in, and documented modules for vendor intake, service dependencies, assessments, evidence, risk views, resilience, actions, exceptions, approvals, reports, audit activity, and project status.
 
-This is an academic MVP, not a production-certified GRC platform. Prioritize a correct and demonstrable end-to-end workflow over adding more disconnected screens. A UI feature is not complete merely because a route or form exists.
+Do not replace it with a starter, redesign the entire product, or create a parallel application. First inspect the actual repository, current Git state, UI, actions, data model, seeds, dependencies, tests, and runtime. Preserve good work. Make the smallest cohesive changes needed to make the real application reliable and fully functional. Change architecture only when justified by an observed problem or the agreed Supabase migration.
 
-A change is complete only when:
+**The central measure of completion is a working end-to-end user journey, not a route count or a polished screenshot.** Every visible interactive control must do what it claims, with correct validation, authorization, database effects, refreshed UI state, audit behavior where relevant, failure handling, and tests.
 
-1. It fits the existing repository architecture and the agreed scope.
-2. Authorization is enforced server-side and by database policies where applicable.
-3. Validation and failure states are handled, including unauthorized and invalid requests.
-4. Relevant automated tests are added or updated and pass.
-5. Type-checking, linting, tests, and production build pass, or any blocker is reported honestly.
-6. Database changes have a reproducible migration and appropriate RLS tests.
-7. Documentation and environment examples reflect the actual implementation.
-8. The final response states what changed, what was tested, the results, and any known gaps. Never claim a test, deployment, migration, or security property that was not verified.
+The user has specified that **Supabase is the backend direction and Bun is mandatory; do not use npm, npx, yarn, pnpm, or a second package manager.**
 
-## 2. Rules that must not be broken
+## 2. Product and document source of truth
 
-- **Bun is mandatory.** Use Bun as the package manager and command runner. Never use `npm`, `npx`, `yarn`, `pnpm`, `pnpx`, or `corepack` in commands, scripts, documentation, or CI. Use `bun`, `bun run`, `bunx`, and `bun install` instead.
-- Commit `bun.lock`. Use `bun install --frozen-lockfile` in CI and for reproducible installs. Do not introduce a second package-manager lockfile. Inspect and carefully migrate any existing lockfiles before removing them.
-- Application and business-logic code must be TypeScript/TSX. Plain SQL is an intentional exception for Supabase database migrations and database tests; JSON/JSONC, Markdown, CSS, and configuration formats are also valid where required. Do not create new application logic in JavaScript.
-- Use the existing Next.js App Router, React, and TypeScript architecture unless repository inspection proves that a change is necessary. Do not rewrite the application just to make it look new.
-- Supabase is the target backend: Supabase Auth, Supabase-hosted PostgreSQL, RLS, and private Supabase Storage if/when file upload is implemented.
-- **Never expose Supabase secret/service-role keys in browser code, client bundles, `NEXT_PUBLIC_*` variables, test fixtures, Git history, screenshots, logs, or documentation.** Prefer user-scoped clients and RLS. A publishable key is designed to be public, but it is not authorization; RLS remains mandatory.
-- Do not commit real `.env` files, credentials, access tokens, private keys, real vendor evidence, or real personal/supplier-sensitive data. Use fictional synthetic records only.
-- Never bypass a security issue by disabling RLS, weakening role checks, making a bucket public, or using a privileged key in a normal user request.
-- Never perform destructive or production-impacting actions—such as dropping/resetting a remote database, deleting storage, changing production environment variables, changing domains, or deploying to production—without explicit user authorization. A connected MCP is powerful access, not permission to take every possible action.
-- Do not push to `main`, force-push, create a public repository, open/merge PRs, or publish a production deployment unless the user has explicitly requested that specific action.
-- Do not fabricate completed work, application data, evaluation results, audit events, or test results.
-
-## 3. Project context and source of truth
-
-### Product problem
+The following six documents were supplied for this project. Treat them as product requirements and historical evidence, not as proof that every feature works in the code. They may exist only in the user's original working context and may not be checked into the coding repository; do not repeatedly search for unavailable files or claim to have read them unless they are actually accessible. The essential requirements from them are summarized in this file and in `VRAP_FUNCTIONAL_COMPLETION_MATRIX.md` if the user has placed that matrix in the repository. Do not add academic documents with student identifiers to a public repository unless the user explicitly wants that.
 
-Vendor and supplier assurance records can be fragmented across questionnaires, evidence folders, contracts, service maps, continuity plans, approvals, and follow-up actions. VRAP should link those records so reviewers can understand a supplier's business impact, whether evidence is current, why a decision was made, what actions are outstanding, and when reassessment is due.
+1. `250104002016_VRAP_Minor_Project_Synopsis_Updated.docx` — primary description of the intended MVP, research questions/method, scoring dimensions, target architecture, scope, limitations, and evaluation plan.
+2. `VRAP_Feature_Catalogue_and_SOP.docx` — the most concrete list of features described as present in the source and step-by-step operator workflow, Version 1.0 dated 30 October 2026. Use it as the module/acceptance checklist, while independently verifying each item in code and at runtime.
+3. `250104002016_VRAP_Mid_Semester_Progress_Report_V1.docx` — recorded historical baseline, intended functional checks, work still outstanding, and project limitations. Its only recorded runtime check was startup plus `/login` rendering on 28 October 2026.
+4. `250104002016_VRAP_Progress_Presentation.pptx` — restates the mid-semester status: project framing/design documented, local prototype available, end-to-end and role checks pending, user evaluation conditional on approval.
+5. `250104002016_VRAP_TA1_Project_Presentation.pptx` — earlier summary of scope, assessment lifecycle, evaluation approach, and the local PostgreSQL/Drizzle baseline.
+6. `VendorRiskAssessmentPortal_Minor_Project_Synopsis.docx` — earlier synopsis version. Use it as historical context only when it conflicts with the updated synopsis.
 
-### Core product principles
+### Document precedence and interpretation
 
-- Evidence-led, traceable assessment rather than checkbox-only compliance.
-- Business-service dependencies and vendor concentration matter when prioritizing reviews.
-- Explainability is required: show risk factors, values, weights, freshness, and the reason for a band/score.
-- Inherent exposure, control effectiveness, residual cyber risk, evidence confidence, and resilience readiness are different concepts. Do not collapse them into one opaque score.
-- All risk acceptance, approval, rejection, and exception decisions remain human decisions. A score must never approve a supplier automatically or claim legal/regulatory compliance.
-- The MVP uses one organizational workspace and a small fictional vendor population.
+- The **current source code and reproducible test/runtime evidence** determine what is actually implemented and working.
+- The **Feature Catalogue and SOP** define the concrete known module behaviors and demonstration path; its explicit limitations are gaps to resolve or consciously keep out of scope.
+- The **updated synopsis** defines intended MVP scope and research framing.
+- The **mid-semester report and progress deck** provide a dated, historical implementation/testing baseline, not current proof of completion.
+- The **TA-I deck and original synopsis** are earlier descriptions; do not reintroduce obsolete decisions without a reason.
+- The user's current engineering instructions override stale setup text in those documents: use Supabase as the target backend and Bun for all package commands.
 
-### Documentation status
+Do not cite the old “approximately 60% complete” estimate as verified status. It was a student-reported estimate as of 27 October 2026. Build a new feature-by-feature status from actual inspection and test evidence.
 
-The project documents describe an existing local prototype using Next.js 16, React 19, TypeScript 5.9, PostgreSQL, and Drizzle ORM, with fictional seed data and routes for dashboard, vendor register, assessments, services, actions, exceptions, reports, and project status. The documentation only confirms that the local server started and the `/login` page rendered during the October 2026 mid-semester check; it does **not** establish that all workflows, scoring, role boundaries, security, or evaluation have been verified.
+### Project goals
 
-The initial synopsis mentioned Django, while the updated synopsis and progress report describe the current Next.js/React/TypeScript stack. Follow the actual repository and the updated implementation plan, not the outdated Django proposal.
+VRAP connects a vendor to the business service(s) that depend on it; records questionnaire responses and evidence metadata; presents explainable inherent exposure, control effectiveness, residual cyber risk, evidence confidence, and separate resilience readiness; enables a human reviewer and approver to make traceable decisions; and tracks exceptions, remediation, monitoring, and reassessment.
 
-Before coding, inspect the real repository. These instructions are a product/engineering baseline, not a claim that the current source code has a particular structure. Current code, tests, migrations, package versions, and verified runtime behavior determine what actually exists.
+The project is an academic MVP using fictional data. It is not a certified compliance engine or a production-ready enterprise GRC product. The code must never claim that a score proves compliance, guarantees recovery, or automatically approves a supplier.
 
-### MVP scope
+## 3. Hard engineering rules
 
-Build and verify:
+### Runtime and language
 
-1. Authentication and role-aware application access.
-2. Vendor inventory, intake, ownership, criticality, data sensitivity, system access, and notes.
-3. Business-service catalogue and vendor-to-service dependency mapping, including dependency type and concentration where supported.
-4. Assessment creation, due dates, versioning, questionnaire templates, responses, comments, and review status.
-5. Evidence register and metadata, evidence-to-response links, review status, validity/freshness, and reviewer rationale.
-6. Explainable inherent-risk calculation, control-effectiveness view, residual-risk decision aid, and evidence-confidence indication.
-7. Separate resilience records: continuity plan, last exercise/date/outcome, recovery objectives (including RTO where provided), gaps, and readiness indication.
-8. Findings, owners, severity, due dates, remediation actions, and overdue states.
-9. Time-limited risk exceptions, rationale, compensating controls, approver outcome, and expiry/retirement.
-10. Reviewer recommendation, approver's human decision, decision rationale/history, reassessment date, and material-change/incident-triggered reassessment.
-11. Dashboard/priority queue, vendor/assessment summaries, relevant activity history, and printable/exportable reports where feasible.
-12. Automated tests and a reproducible walkthrough using synthetic data.
+- Use the installed project's Next.js App Router, React, TypeScript, and TSX versions. Confirm exact versions from `package.json` and the lockfile.
+- **Bun only:** use `bun`, `bun run`, `bunx`, `bun install`, and Bun-compatible scripts. Never use `npm`, `npx`, `yarn`, `pnpm`, `pnpx`, or `corepack` in commands, scripts, documentation, or CI.
+- Commit `bun.lock`; use `bun install --frozen-lockfile` for reproducible CI/install verification. Do not keep multiple lockfiles. Inspect and migrate existing lockfiles carefully before removing obsolete ones.
+- Application and business logic must be TypeScript/TSX. SQL migrations and SQL policy tests are intentional exceptions; JSON/JSONC, Markdown, CSS and configuration formats are fine where required.
+- Use strict TypeScript and avoid `any`, ignored compiler errors, empty catch blocks, fake return values, and unsafe casts used to silence type errors.
+- Do not upgrade major packages or swap UI libraries just for novelty. Add dependencies only when they solve a real need and fit the existing stack.
 
-### Explicitly out of scope for the MVP
+### Repository safety
 
-Do not expand the MVP into production-grade multi-tenancy, external procurement or identity integrations, live threat-intelligence feeds, automated legal/compliance decisions, AI-generated approvals, complete incident-response orchestration, or full AI-governance/privacy-assessment modules. Vendor AI-use and personal-data flags may remain as screening fields. Dedicated AI governance/privacy modules are future work, not hidden partially implemented features.
+- Inspect `git status` and the current diff before editing. Never overwrite unrelated or uncommitted user work.
+- Do not run destructive seed scripts against shared or remote databases. Establish what each script deletes before executing it.
+- Do not create a public GitHub repository, push to `main`, force-push, merge a PR, change repository permissions, or commit/push on the user's behalf unless that exact action has been requested.
+- Never commit `.env`, `.env.local`, real credentials, Supabase tokens, production keys, private evidence files, or real supplier/personal data. Keep `.env.example` placeholder-only.
+- Do not claim a test, migration, MCP action, deployment, security property, or user evaluation passed unless there is evidence for it.
 
-## 4. Mandatory first-run workflow for agents
+### Production safety and permissions
 
-At the beginning of a task:
+A connected MCP provides capability, not blanket permission. Inspect first. Use the explicitly selected development Supabase project and Vercel Preview environment. Do not reset/drop a remote database, delete remote data/storage, weaken policies, rotate/change secrets, change production environment, alter domains, or deploy to production without explicit user authorization. Never bypass an MCP's confirmation prompt.
 
-1. Read this `AGENTS.md` and inspect `git status`; preserve unrelated/uncommitted user work.
-2. Inspect `package.json`, `bun.lock`, Next.js/React/TypeScript versions, scripts, the directory tree, environment examples, README, `.gitignore`, existing Supabase configuration/migrations, schema, seed data, authentication setup, server actions/route handlers, data-access functions, scoring code, and tests.
-3. Read the relevant **installed-version** Next.js documentation under `node_modules/next/dist/docs/` before changing Next.js behavior. Search its `llms.txt` if available. Do not rely on remembered APIs when the installed docs can answer the question. Preserve Next.js-managed instructions between `<!-- BEGIN:nextjs-agent-rules -->` and `<!-- END:nextjs-agent-rules -->` if present; do not hand-edit or delete generated content in that block.
-4. Load the relevant installed skills for the task (especially Supabase for any database/auth/RLS/storage work, Supabase Postgres best practices for schema/query/RLS work, and Vercel/Next.js/React skills for frontend, performance, or deployment work). If expected skills are missing, report that and use the official documentation; do not pretend a skill was loaded.
-5. If connected, use Supabase MCP first for read-only inspection of the intended development project and/or official Supabase documentation. Use GitHub MCP for repository state when relevant and Vercel MCP for project/deployment/log inspection when relevant. Verify tool results; never infer project identity solely from a project display name if a project ref is available.
-6. Write a short implementation plan for multi-file, database, security, migration, or architecture tasks. Identify files and tests to touch before large changes.
-7. Make the smallest coherent change that solves the task. Do not replace a working subsystem or introduce a new library without explaining why it is needed.
-8. Run relevant checks and review the final diff for secrets, accidental lockfile churn, destructive changes, TODO-only implementations, and unrelated formatting.
+## 4. The mandatory AI execution loop
 
-Do not ask the user to restate information already contained in this file or repository. If a detail is genuinely unresolved and materially affects security, data integrity, scope, cost, or a production change, stop before that irreversible action and ask for approval. For routine implementation details, choose a conservative, documented default and proceed.
+For every nontrivial task, follow this loop and keep its outputs current:
 
-## 5. Technology and TypeScript standards
+1. **Inspect:** inspect the relevant UI and complete code path, data model, action/route, auth checks, related migrations, tests, and docs. Check the Git diff first.
+2. **Define behavior:** write down the exact expected behavior, allowed roles, input rules, state transitions, data writes, UI refresh, audit effect, and failure cases before coding.
+3. **Trace the vertical slice:** trace UI → client/server boundary → server action/route/service → authorization → database query/mutation → audit record (where applicable) → returned result → refreshed UI.
+4. **Implement:** make a small, coherent, end-to-end change. Reuse the established patterns and domain logic.
+5. **Prove it:** add/run tests for success and rejection cases; test against the intended development database where relevant. Do not treat source inspection as runtime verification.
+6. **Review:** examine diff, authorization boundaries, data integrity, secret leakage, migration safety, accessibility, stale UI state and regressions.
+7. **Record:** update `docs/functional-completion-matrix.md` with the test evidence and status. Continue to the next incomplete item; do not stop after producing a plan.
 
-- Next.js App Router; React; strict TypeScript; Bun.
-- Prefer Server Components for read-only rendering and data loading. Add `'use client'` only for necessary browser interaction, local state, or browser-only APIs. Keep privileged operations and secrets on the server.
-- Follow the exact API conventions of the installed Next.js version. Do not copy examples for a different major/minor version without verifying compatibility.
-- Keep TypeScript strict. Do not use `any` to silence errors, broad unsafe casts, `@ts-ignore`, or disabled lint rules without a documented reason. Parse and validate untrusted inputs at system boundaries.
-- Use Zod or the existing validation library for server-action/route input schemas if appropriate; inspect current dependencies before adding a duplicate validation library.
-- Use clear separation between UI/presentation, domain logic, data access, and auth/authorization. Keep scoring logic pure and separately testable. Avoid giant components and files that mix database operations, authorization, scoring, and UI.
-- Use async/await consistently and handle database errors explicitly. Do not swallow errors or return fabricated success objects.
-- Use semantic HTML, accessible labels, keyboard interaction, visible loading/empty/error states, and responsive layouts.
-- Do not add animations or UI libraries merely for decoration. Preserve the existing design system and conventions unless the task specifically calls for redesign.
-- Keep server/client boundaries explicit. Do not import server-only modules, database credentials, secret keys, or Node-only code into a Client Component.
-- Prefer stable IDs and database constraints over relying only on client-side validation.
+Never report a module complete solely because its route renders, its form submits, a mocked call succeeds, a row exists in seed data, or a screenshot looks correct.
 
-## 6. Bun-only package and command policy
+## 5. First task in an existing-codebase session
 
-Use these patterns:
+Before making broad changes:
 
-```sh
-bun --version
-bun install
-bun install --frozen-lockfile
-bun run dev
-bun run build
-bun run lint
-bun run typecheck
-bun test
-bunx <tool> <args...>
-```
+1. Read this file and all project docs relevant to the task.
+2. Inspect `git status`, route tree, `package.json`, `bun.lock`, README, `.env.example`, `.gitignore`, tests, seed scripts, data-access layer, schemas, migrations, auth/session setup, server actions, API routes, scoring functions, and existing feature components.
+3. Load the relevant installed Supabase, Supabase Postgres, Next.js, React, and Vercel skills for the particular work. Confirm they exist; do not claim to have loaded a missing skill.
+4. Read the documentation matching the installed package versions. For Next.js, inspect the installed package documentation when available; for Supabase, use the installed skill and official docs/MCP.
+5. Confirm the Supabase project reference and whether it is development/preview/production before querying or modifying it.
+6. Run a non-destructive baseline: dependency install via Bun, existing lint/typecheck/tests/build scripts that exist, and local startup/route smoke checks as feasible. Record pre-existing failures distinctly.
+7. Create or update `docs/functional-completion-matrix.md` from the acceptance matrix in Section 7. Inventory every route, link, button, menu action, form submission, filter, mutation, and server action discovered in source. Include anything not represented by the documents.
+8. Start repairing actual incomplete behavior. Do not finish after the audit or wait for another prompt for routine implementation.
 
-These are command patterns, not a claim that all scripts already exist. Inspect `package.json`. If `lint`, `typecheck`, test, or other needed scripts are missing, add appropriate scripts based on the existing tools and document the choice.
+If database access, browser automation, secrets, or a tool is unavailable, continue safe work that can be completed locally and record the exact blocker. Never invent remote state.
 
-- Use `bun add <package>` / `bun add -d <package>` to add dependencies and `bun remove <package>` to remove them.
-- Use `bunx` instead of `npx` for compatible one-off CLIs. Verify that a tool supports Bun; don't replace a failed command with npm.
-- Do not use npm commands even in copied documentation or GitHub Actions. Translate commands to Bun equivalents or explain why a particular third-party tool has an unavoidable non-Bun prerequisite before proceeding.
-- Keep the `packageManager` field aligned with the Bun version chosen for the repository if the project uses that field.
-- Do not commit generated `node_modules`, `.next`, build output, secrets, or local database state.
-- Commit the current text lockfile `bun.lock`. Do not maintain `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml` alongside it after a verified migration.
-- CI must install with `bun install --frozen-lockfile` and run the project's checks via Bun.
-- Bun is the required package manager and script runner. Do not assume every Next.js production process must execute inside Bun's runtime; use the framework's supported runtime/deployment model while invoking project scripts through Bun.
+## 6. Supabase architecture and migration guardrails
 
-## 7. Supabase architecture and data access
+Supabase is the target for authentication and hosted PostgreSQL. Use the existing repository architecture where it is sound; do not replatform the whole application just to standardize it.
 
-### Preferred target
+- Prefer a coherent user-scoped Supabase data-access pattern for normal application reads/writes so RLS evaluates the authenticated user's permissions.
+- Integrate Supabase Auth using the supported `@supabase/ssr` patterns for the installed Next.js version. Use correct browser/server clients and the current session-refresh convention. Do not roll a custom password/session system.
+- The previous local build used PostgreSQL and Drizzle ORM. Audit the current Drizzle schema, data-access methods, and dependencies. Decide which parts can be retained and which should move to Supabase client calls. Document any decision to keep Drizzle. Avoid duplicate data-access patterns or two sources of truth.
+- **Important:** direct database connections/ORM calls with privileged database credentials may bypass the user's RLS context. If such calls remain, independently authorize each operation server-side, restrict the privilege, and test it. Do not assume Drizzle automatically enforces end-user RLS.
+- Version all schema changes under `supabase/migrations/` using reviewed, ordered SQL migrations. A remote dashboard edit is not an adequate source of truth. Apply migrations to isolated/local development first; never apply an unreviewed migration to production.
+- Enable RLS on every user-exposed table and define least-privilege policies for applicable operations. Test both allowed and denied paths for anon/authenticated users, all internal roles, and assigned/unassigned vendor representatives.
+- Policies must derive identity, role and vendor assignment from trusted database-backed data or trusted claims—not browser-provided role fields. Users cannot elevate their own role or assign themselves to another vendor.
+- Treat views, RPCs, security-definer functions, triggers, storage objects and privileged server operations as independent security boundaries; inspect current documentation for safe patterns.
+- Use foreign keys, check constraints, uniqueness rules, intentional delete behavior, indexes and transactions where appropriate. Keep consistent timestamp handling and data types.
+- Generate TypeScript database types from the agreed development schema using the project's installed workflow. Do not hand-edit generated files.
+- Use deterministic fictional seed data. Avoid destructive reseeding unless the target is a confirmed disposable local/development database.
+- Never expose Supabase secret/service-role keys in browser code, `NEXT_PUBLIC_*`, Git, logs, screenshots or error output. A publishable key is not authorization; RLS remains mandatory.
+- If file uploads are out of scope, maintain metadata only. If explicitly implemented later, use a private bucket and prove object-level authorization; never make evidence public for convenience.
 
-Use Supabase Auth, Supabase-hosted PostgreSQL, the official `@supabase/supabase-js` client and `@supabase/ssr` for the Next.js App Router. Use cookie-aware server clients following current Supabase guidance. Use the public publishable key only where intended; all user data access must be authorization-aware and constrained by RLS.
+## 7. Functional completion matrix — every module must be traced and tested
 
-Expected environment variables (the actual names must match the installed/current Supabase setup and repository):
+Maintain `docs/functional-completion-matrix.md`. Create one row per module and sub-feature, then add rows for every additional visible control or mutation found in source. Suggested columns: feature ID, route/component, user story, roles allowed, relevant data objects, UI action, server entry point, authorization/RLS, state transition, audit effect, positive test, negative test, status, test evidence, remaining defect.
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- Any privileged secret key required by a narrowly scoped server-only administrative task must be server-only, unprefixed with `NEXT_PUBLIC_`, documented in `.env.example` by name only, and never used for ordinary end-user CRUD.
+Use only these status labels:
 
-Never print secret values. A `.env.example` contains placeholders only. Do not request that the user paste secrets into chat or commit them to Git. Use the platform's secret/environment-variable UI or a local ignored `.env.local` for values.
+- `Not inspected`
+- `Missing`
+- `Partially implemented`
+- `Implemented — unverified`
+- `Verified — passing`
+- `Blocked` (state exact blocker and next step)
+- `Out of scope` (state the document/user instruction that excludes it)
 
-### Existing Drizzle code
+Do not call a feature complete until all required end-to-end and negative tests pass. The matrix is not a checkbox exercise: include test name/command/result or reproducible browser steps and evidence. Keep it synchronized throughout work.
 
-The documented prototype uses Drizzle ORM, so inspect how much existing functionality depends on it before changing the data layer. Target a single clear data-access pattern; do not create two competing systems for the same entities.
+### 7.1 Authentication, sessions and roles
 
-Preferred target for application user traffic: Supabase JS through authenticated, user-scoped clients, with RLS enforcing access. Do not assume a privileged PostgreSQL connection used by Drizzle automatically honors the end user's Supabase JWT/RLS context. If retaining Drizzle for a specific server-side use case, document the reason, authorize every operation server-side, and prove the security model in tests. Migrate incrementally and remove unused Drizzle code/dependencies only after equivalent behavior and migration coverage exist.
+Documented personas: Dhanraj Rana (Administrator), Chaitanya (Reviewer), Raj Jadav (Approver), and Jenil (Vendor Representative). The prior persona picker is a demonstration shortcut, not secure identity authentication. The target implementation should use real Supabase Auth, with intentionally configured fictional demo accounts if demo personas must remain.
 
-### Database migrations and generated types
+Verify sign-in, sign-out, session refresh/expiry, direct navigation to protected routes, role assignment, role changes, disabled/missing profile handling, and forbidden server actions. Test each role; do not only hide navigation items. Vendor representatives must only access their assigned Nimbus/vendor assessment and permitted own follow-up records.
 
-- Make schema changes reproducible and reviewable under `supabase/migrations/` using timestamped SQL migrations, following the current Supabase CLI workflow.
-- Migrations—not ad hoc SQL run in a dashboard or through MCP—are the source of truth for schema changes. A remote migration must correspond to a reviewed migration in Git.
-- Treat SQL migrations and SQL policy tests as valid, intentional exceptions to the TypeScript-only application-code rule.
-- Generate TypeScript database types from the correct development schema when useful. Do not manually edit generated output; regenerate it after schema changes and commit it if it is part of the chosen workflow.
-- Include foreign keys, check constraints, uniqueness constraints, deliberate delete behavior, and indexes based on real query/policy patterns. Use UTC timestamps and consistent naming.
-- Do not put secrets or sensitive customer data in seed SQL. Seed only fictional, deterministic data and make destructive reseeding behavior explicit.
-- Do not use remote schema introspection as a substitute for version-controlled migrations.
+### 7.2 Dashboard
 
-### RLS is mandatory
+The SOP says dashboard signals include portfolio counts, inherent-risk tiers, evidence freshness/attention, resilience watch, priority review queue, recent audit activity, reassessments and overdue actions. Verify each metric derives from real authorized records, uses correct filters/status definitions, and links to the correct record. Test empty data, stale data, failures and role-specific visibility. Reconcile headline totals with source queries and reports.
 
-For every table exposed through the Supabase Data API or otherwise reachable by application users:
+### 7.3 Vendor register and intake
 
-1. Enable RLS.
-2. Define explicit grants and policies for the required operations. Default to deny; add only the minimum needed permissions.
-3. Test `SELECT`, `INSERT`, `UPDATE`, and `DELETE` where relevant for `anon`, authenticated users, each internal role, and vendor representatives.
-4. Prove both allowed and denied paths, including attempts to change IDs or access another vendor's records.
-5. Apply equivalent authorization to storage objects if/when uploads are introduced.
-6. Treat views, functions, RPCs, triggers, and service-role operations as separate security boundaries. Do not assume a view automatically preserves RLS; consult current Supabase docs and use safe view/function settings.
+Verify listing, search by vendor name/category, filters by inherent tier and lifecycle status, profile creation, editing, owner/contact, location/category, notes, exposure fields, personal-data/AI flags, and the optional start-assessment flow. Check validation, duplicate/invalid inputs, failed saves, refresh persistence, authorization, and audit history where appropriate. Ensure newly created vendor records show up in details, filters, dashboard and report views.
 
-Policies must rely on trusted database-backed role/assignment information or trusted JWT claims—not on a role sent by the browser. Do not let users edit their own privileged role or vendor assignment. Avoid RLS policy recursion; use carefully constrained helper functions only if the current Supabase skill/docs recommend them.
+### 7.4 Business-service catalogue and vendor dependencies
 
-Normal user workflows should use the authenticated user's context so RLS applies. If a service-role/secret key is genuinely needed for an admin-only operation, keep it server-only, independently verify the requesting user's permission before use, minimize the code path, and add tests. Never send the service-role key or its output to a client.
+The SOP documents linking a vendor to existing business services, dependency type `primary` / `partial` / `backup`, concentration where known, service criticality and visible dependencies. It specifically says the services page is a dependency view and service-catalogue administration is not exposed there. Do not invent a service-admin screen unless necessary and approved; ensure mappings can be added/removed through documented entry points and that vendor/service detail views remain consistent. Test multiple vendors/services, duplicate mappings, deleting a mapping, invalid percentages, and dependency/concentration effects on the score.
 
-### Supabase MCP safety
+### 7.5 Assessments and questionnaires
 
-- Prefer a Supabase MCP connection scoped to the specific development project and read-only during discovery/audit. Limit enabled feature groups to what the current task needs.
-- First inspect the target project/ref and environment. Do not change an unknown project.
-- Use MCP for current documentation, inspection, diagnostics, and authorized development operations. Do not make undocumented schema edits directly through MCP or the SQL editor.
-- Before any non-read-only remote database action, inspect the complete migration and its impact. Apply to local/development first and run tests. Ask before destructive or production-impacting actions, especially `DROP`, reset, delete, data backfill with possible loss, or changes to production policies.
-- Never bypass available confirmation/elicitation prompts. Do not configure the MCP URL to skip SQL or cost confirmations for this project.
+Verify initial and follow-up assessment creation, due date, questionnaire template/version, responses (`yes`, `partial`, `no`, `N/A`), weighted questions where implemented, comments, linked evidence, completion state, submit-for-review, review status, decision status and reassessment versioning. Test incomplete submission, invalid values, duplicate submissions, unauthorized assessment IDs, wrong-vendor access, resubmission and historical preservation. A reassessment must create a new version with a reason rather than silently overwrite a submitted/reviewed assessment.
 
-## 8. Authentication, roles, and authorization
+### 7.6 Evidence register
 
-The documented demonstration personas are Administrator, Reviewer, Approver, and Vendor Representative. The existing persona picker is a demo convenience and is not production authentication. Replace identity selection as the sole access-control mechanism with Supabase Auth and verified sessions. For a demo, use dedicated fictional demo users in a development project; do not hardcode identities as trusted proof of a role.
+The documented current scope is **metadata only**: title, type, filename/reference, owner, validity date, status, answer link and reviewer history. Verify add/edit where the UI supports it, answer linking, `submitted`, `verified`, `rejected` and `clarification requested` states, reviewer notes, stale/expired calculation, and evidence-needed dashboard signals. The SOP explicitly flags an existing gap: reviewer notes are shown but the current form has no note-edit field. Inspect whether this is still true; if so, implement safe note editing with role checks, persistence and audit history. Do not call a filename an upload or claim secure file storage. Treat actual uploads as out of scope unless the user expands scope.
 
-The intended responsibility split is:
+### 7.7 Explainable risk scoring
 
-- **Administrator:** manage the prototype workspace and perform permitted administrative tasks.
-- **Reviewer:** register vendors, map services, review assessments/evidence, maintain resilience details, write rationale, create findings/actions, and submit recommendations.
-- **Approver:** make and record final assessment decisions and decide proposed exceptions.
-- **Vendor Representative:** access only assigned assessment(s), submit permitted questionnaire/evidence metadata, and update only permitted assigned follow-up records.
-
-Before implementing or changing any role action, inspect the current role matrix and encode it in server-side authorization helpers plus RLS policies. Hiding a link or button is not authorization. Validate ownership, assignment, record status, and allowed transitions at mutation time.
-
-For Next.js + Supabase SSR:
-
-- Follow the current `@supabase/ssr` server/browser client pattern from the installed skill/docs.
-- Verify the user/session server-side for protected operations. Do not rely only on client state or a session read that does not validate claims as required by current Supabase guidance.
-- Use the current Next.js request interception convention supported by the installed framework version; do not blindly copy stale `middleware.ts`/`proxy.ts` examples.
-- Protect against missing/expired sessions, open redirects, CSRF risks appropriate to the chosen action mechanism, and unauthorized server actions.
-- Use secure cookie/session defaults from the official integration. Never roll a custom password/session system.
-
-## 9. VRAP domain and data integrity
-
-Reuse equivalent existing entities after the initial schema audit; don't create duplicate tables solely to match these suggested names. The model should represent these concepts explicitly:
-
-- user/profile and trusted role/vendor assignment;
-- vendors and responsible owners;
-- business services;
-- vendor-service dependencies and dependency/concentration metadata;
-- questionnaire templates/versions and versioned assessments;
-- assessment questions/responses and review comments;
-- evidence metadata and links between evidence and the response(s) it supports;
-- inherent-risk factors/score breakdowns and recorded score/calculation version;
-- control findings and residual-risk context;
-- a separate resilience assessment/readiness record;
-- findings, remediation actions, and due dates;
-- exceptions with rationale, compensating controls, proposer/approver, expiry, and state;
-- reviewer recommendations and approver decisions;
-- reassessment triggers and assessment-version history;
-- audit events for sensitive state transitions.
-
-Use foreign keys and transactions where multiple writes must succeed or fail together. Prevent invalid combinations through database constraints and server validation where practical. For example, a response must belong to the right assessment/version; a decision must reference the assessment it decided; and a vendor user must not attach a record belonging to a different vendor.
-
-Do not destructively overwrite an assessment version once it is submitted/reviewed. Create a new version for reassessment, preserve the reason, and retain the prior review/decision history. A material change/incident can trigger a new review; it should not silently mutate history.
-
-Audit history should record the actor, action, affected entity, timestamp, and sufficient changed-field/rationale metadata to support review without copying unnecessary sensitive data. Prevent normal clients from editing/deleting audit events. Do not invent audit entries for actions that did not occur.
-
-### Evidence rules
-
-The existing SOP describes evidence as **metadata only**: title/type, filename/reference, owner, validity date, link to an answer, review status, and freshness. A filename field is not an upload. Do not represent metadata-only records as safely stored files.
-
-Until private uploads are deliberately implemented and tested, use synthetic metadata and make the limitation visible. If uploads are added, use a private bucket, narrow storage policies, authorization, content-type/size validation, safe filenames, appropriate malware-scanning strategy, signed downloads, and no public file URLs. Do not claim malware scanning or secure evidence storage unless it is actually implemented.
-
-Evidence can be missing, stale, expired, submitted, verified, rejected, or awaiting clarification. Keep freshness/completeness confidence distinct from control truth: missing evidence is an assurance gap, not automatic proof that a control is absent. Require reviewer judgment where evidence is ambiguous.
-
-## 10. Risk scoring and resilience rules
-
-The project documents an illustrative inherent-risk weight model:
+Use the documented illustrative inherent-risk dimensions and weights:
 
 | Factor | Weight |
 |---|---:|
@@ -254,149 +165,156 @@ The project documents an illustrative inherent-risk weight model:
 | System access/integration | 20% |
 | Dependency/concentration | 15% |
 | Geographic exposure | 10% |
-| **Total** | **100%** |
 
-The source documents describe factor ratings on a 1–5 scale, but the weights and thresholds are provisional and do not establish a fully approved production formula. Before implementing or materially changing the aggregate formula, inspect the existing scoring code and the full project documents. If the exact formula or thresholds remain unspecified, propose and document them in an ADR or `docs/risk-scoring.md`, test boundary cases, make the weights/thresholds configurable where appropriate, and clearly label them as illustrative pending faculty/practitioner validation. Do not quietly invent an authoritative standard.
+The SOP says input ratings use a 1–5 scale for relevant exposure fields, with dependency/concentration derived from mapped services. Inspect `src/lib/scoring.ts` or the equivalent current scoring implementation and compare it with the documents. Verify the weights sum to 100%, input/range validation, normalization, threshold boundaries, factor breakdowns, dependency derivation, questionnaire weighting, control-effectiveness view, residual-risk view and evidence-confidence view.
 
-At minimum, test that:
+The exact combined residual-risk/control formula and all thresholds are provisional unless already explicitly defined in the current project sources. Do not silently invent or change them. If a rule is unspecified, record a short decision in `docs/risk-scoring.md`, clearly label the approach illustrative/provisional, test its boundaries and keep the calculation centralized. Missing/expired evidence lowers confidence; it does not automatically prove the underlying control failed. No score automatically approves/rejects a vendor or certifies compliance. Display explanations consistent with the actual inputs and algorithm.
 
-- weights total 100%;
-- each input is range-validated;
-- missing/unknown values have an explicit policy rather than silently becoming zero;
-- N/A questions are excluded or normalized according to a documented rule;
-- score breakdowns are reproducible and explain the displayed score;
-- risk bands use documented, tested boundaries;
-- a control-effectiveness adjustment cannot produce impossible values;
-- the UI does not describe the score as a certification or automatic approval.
+### 7.8 Resilience readiness
 
-Display inherent risk, controls/residual-risk view, evidence confidence, and resilience readiness separately. A future change to weights/formula must include versioning or otherwise preserve the interpretation of earlier decisions.
+Verify the vendor profile supports continuity-plan status, last exercise date, outcome, RTO, notes and identified gaps, and that the readiness status/score is derived consistently and displayed separately from cyber residual risk. Test absent plan, missing exercise, old exercise, failed exercise, absent/invalid RTO and strong/recent exercise cases. Do not imply that a written plan guarantees recovery. Do not invent a hidden composite formula; document any unspecified readiness formula as provisional.
 
-Resilience records may include continuity-plan presence/status, last test/exercise date and outcome, RTO, recovery notes, and known gaps. Do not claim the supplier can recover merely because a plan exists. Keep resilience readiness separate from the cyber-risk score and explain the basis for its status.
+### 7.9 Findings and remediation actions
 
-## 11. Workflow and state transitions
+Verify finding creation, title/description, severity, impact, state, vendor/assessment links, action creation, owner, due date, status (`open`, `in progress`, `done` or the actual agreed enum), overdue calculation, reopen/complete transitions and history. Test unauthorized creation/editing, invalid owner, past due dates where relevant, persistence after refresh and consistency between vendor detail, action register and dashboard. The vendor representative may update only the allowed status of assigned own follow-up items; they must not arbitrarily create, reassign or close another party's actions.
 
-Keep the lifecycle coherent and validate each transition on the server. The intended path is:
+### 7.10 Exceptions
 
-1. Intake/classify vendor and map business services.
-2. Issue an assessment with a due date and template/version.
-3. Vendor representative completes only their assigned responses and permitted evidence metadata.
-4. Reviewer validates evidence, examines scores/resilience, records rationale, and submits a recommendation.
-5. Approver records an explicit decision (approved, conditional, on hold, rejected, or the agreed equivalent) with rationale and review horizon where relevant.
-6. Conditional decisions/exceptions produce owned, due-dated follow-up; exceptions have compensating controls and expiry.
-7. Monitor actions, evidence expiry, reassessment dates, incidents, and material-change triggers.
-8. Create a new assessment version for reassessment or close/offboard the vendor using the defined policy.
+Verify proposal fields including rationale, compensating controls and expiry; proposer; review/activation/retirement permissions; expiry-state calculation; vendor-profile and register visibility; and history. Test missing rationale/controls/expiry, expired exceptions, wrong-role approval, repeat activation and retirement. An exception must not silently delete findings, rewrite historical risk, or grant unrelated permissions.
 
-Use finite, documented states and allowed transition rules. Reject out-of-order transitions and unauthorized status changes. In particular, a vendor representative must not self-approve, a reviewer must not silently impersonate the approver, and a score must not auto-decide a case.
+### 7.11 Reviewer recommendation, approver decision and reassessment
 
-## 12. UI and dashboard rules
+Verify reviewer rationale and send-for-decision action; approver outcomes `approved`, `conditionally approved`, `on hold`, and `rejected`; required rationale; conditional approval conditions; reassessment horizon/date; decision history; and valid state transitions. The SOP documents that conditional approval should create a follow-up action automatically: verify that it actually creates one with the correct vendor/assessment, owner, due date and status and that duplicate requests cannot create duplicate actions. Only the Approver and explicitly permitted Administrator can decide. A reviewer cannot elevate themselves to approver.
 
-- The dashboard is a triage view, not a substitute for the vendor record or review rationale.
-- Show what needs attention: overdue assessments/actions, stale or expired evidence, high-priority vendors, resilience gaps, pending approvals, and reassessment due dates—only when backed by real queries.
-- Every score/status badge must have a clear label or explanation; do not use color as the sole signal.
-- Forms must surface validation errors and preserve safe user input when submission fails.
-- Provide empty, loading, error, permission-denied, and success states. Do not show fake success while a server action is pending or has failed.
-- Do not expose portfolio analytics, exception registers, unrelated vendors, or internal reviewer notes to supplier accounts unless the documented permission explicitly allows it.
-- Reports must reflect authorized data and clearly identify synthetic/demo data where applicable.
+Verify event-triggered reassessment for a reason such as incident, evidence expiry or material change. It must create a new assessment version, preserve previous versions/decisions and capture the trigger reason. Check next reassessment date calculation, timezone/date boundaries and consistency in vendor, dashboard and report views.
 
-## 13. Testing and verification
+### 7.12 Reports, audit trail and project status
 
-Tests must prove behavior, not just render routes. Add or update tests in the project’s chosen testing stack; prefer fast TypeScript unit tests with Bun for pure functions and use browser/integration/database tests for security-critical flows.
+Verify role-scoped portfolio risk summary and per-vendor printable summary, latest assessment state, resilience, evidence attention and reassessment date. Vendor representatives must not access portfolio reports or the exceptions register according to the SOP. Test reports against the underlying DB results, filters, empty states and access denials. Verify audit trail entries for relevant submissions, evidence review, decisions and material changes. Ordinary users must not forge/edit/delete audit events. Project status must distinguish implementation status from verification evidence and planned research; do not mark a module complete just because a route exists.
 
-Minimum verification matrix before calling the MVP complete:
+### 7.13 Required demonstration path
 
-### Build and code quality
+Make the existing SOP's demonstration path work in sequence using fictional seeded data:
+
+1. Administrator signs in and reviews dashboard.
+2. Administrator opens `Nimbus Cloud Hosting`, inspects exposure factors, mapped business services and evidence freshness.
+3. User opens `Nimbus` assessment version 2, checks question responses, evidence links, score explanations and separate resilience readiness.
+4. Reviewer signs in, reviews evidence/status, records reviewer-note/rationale updates and sends a recommendation for decision.
+5. Approver signs in, records a decision and reassessment horizon, then verifies conditional follow-up creation where applicable.
+6. Vendor Representative signs in and can see only the assigned Nimbus assessment/responses and permitted own follow-up items.
+7. Authorized internal role opens the reports, vendor/assessment activity trail and project status.
+
+The seed may use the documented personas and Nimbus fixture, but all records must be synthetic. Make demo setup repeatable and safe; if real Supabase Auth is used, provide deterministic seed/setup instructions for demo accounts without committing passwords or credentials.
+
+## 8. Cross-cutting end-to-end rules
+
+For every visible route, table, form, filter, menu item, link, and button discovered in the actual source:
+
+- Record its expected behavior and supported roles.
+- Confirm the actual client/server entry point and database effect.
+- Confirm input validation and authorization happen on the server/database, not only in UI code.
+- Confirm success/failure messages truthfully reflect the result.
+- Confirm mutation state is refreshed/revalidated and persisted after navigation/reload.
+- Confirm concurrent/repeated submissions do not create duplicate or inconsistent records where relevant.
+- Confirm changes are reflected consistently on related lists, details, dashboards, scoring, reports and audit history.
+- Add a success-path test and at least one meaningful rejection/error-path test.
+- If the action has no valid behavior, implement it or explicitly mark it Out of scope/remove misleading affordances; do not leave a decorative action silently broken.
+
+Use real server mutations and database operations, not `setState` as fake persistence, hardcoded counts, fake success messages, arbitrary delays, mocked production code paths or in-memory replacements for the real Supabase integration.
+
+## 9. Data model, versioning and audit
+
+Reuse existing equivalent entities after inspecting the current schema. Do not create duplicate tables only to match suggested names. The model should correctly represent profiles/trusted roles/assignments, vendors, services, dependencies, questionnaires/versions, assessments, responses, evidence metadata and answer links, scoring inputs/output version, resilience records, findings, actions, exceptions, recommendations, decisions, reassessment triggers, and audit events.
+
+Use database constraints and server validation together. Keep historical assessment/decision state interpretable. Use a transaction for related writes that must succeed/fail together. Audit events should capture actor, action, affected entity, timestamp, and sufficient change/rationale data without dumping unnecessary sensitive information. Never fabricate historical audit entries.
+
+All evidence/vendor/person data must be fictional for this academic MVP. The target remains one organizational workspace; production-grade multi-tenant architecture is out of scope.
+
+## 10. Testing requirements and proof of completion
+
+First inspect existing scripts. Add missing scripts/framework configuration only where needed, then use them consistently with Bun. Do not assume scripts exist until confirmed.
+
+Minimum automated verification before calling the MVP complete:
 
 - `bun install --frozen-lockfile`
-- `bun run typecheck`
-- `bun run lint`
-- `bun test` or the project's documented Bun-invoked test script
-- `bun run build`
+- Type check (prefer `bun run typecheck` if configured)
+- Lint (prefer `bun run lint` if configured)
+- Unit tests for scoring, status transitions, validation and date calculations
+- Database migration verification from an empty disposable dev database
+- Supabase RLS/policy tests for both allowed and denied access
+- Integration tests for all critical mutations
+- Browser/e2e tests for the complete Administrator → Vendor Representative → Reviewer → Approver demonstration path
+- Production build using the project's existing script
 
-Only run commands that exist or first add/configure them. Report missing prerequisites rather than implying a command passed. Run targeted tests during development and the full applicable suite before finishing.
+Use the project's test framework or appropriate Bun-compatible tools (for example, Vitest and Playwright if suitable) rather than installing multiple overlapping test frameworks. Where external service/browser test execution is unavailable, separate code-level tests from unverified behavior and document exact manual steps needed.
 
-### Domain and lifecycle
+Critical test scenarios include:
 
-- Vendor intake, service mapping, assessment issuance, response submission, review, recommendation, decision, conditional action, exception expiry, reassessment versioning, and summary/report path.
-- Risk scoring: normal values, minimum/maximum values, invalid values, missing inputs, N/A, threshold edges, and explanation consistency.
-- Evidence: stale/expired dates, status changes, response linkage, unauthorized modification, and safe failure cases.
-- Resilience: missing plan, untested plan, failed/old exercise, missing RTO, and successful/recent exercise cases.
-- Audit: sensitive actions create accurate history; forbidden clients cannot fabricate or alter events.
+- User is not authenticated; expired/missing session; role/profile missing.
+- Vendor representative changes IDs to view another vendor, submits wrong-vendor assessment, changes their role, or attempts reviewer/approver action.
+- Reviewer attempts approver-only decision.
+- Assessment submit with unanswered required questions; duplicate submission; reassessment preserves prior version.
+- Evidence current/stale/expired, all review states, wrong-answer linking, unauthorized note editing.
+- Minimum/maximum/invalid/missing risk values; exact band thresholds; total weight check; N/A/question weighting; explanation reproduces score.
+- Resilience absent/untested/failed/recent exercise cases.
+- Conditional approval creates exactly the intended follow-up; exceptions expire and history stays accurate.
+- Overdue action/date boundaries and report/dashboard consistency.
+- RLS insert/update/delete policies as well as select policies.
 
-### Authorization/RLS
+If an external dependency prevents a test, do not fabricate success or weaken security. Record `Blocked`, the error, what was still verified, and the next concrete verification step.
 
-- `anon` cannot read or mutate protected records.
-- A vendor representative cannot read another vendor's assessment, evidence metadata, action, or record by guessing/changing an ID.
-- Vendor users cannot assign themselves to another vendor, change their role, or make reviewer/approver decisions.
-- Reviewers cannot perform approver-only actions unless the role matrix explicitly grants it.
-- Approvers cannot edit assessment responses unless explicitly allowed by policy.
-- Unauthorized writes and invalid state transitions fail on the server/database, not just the UI.
-- Test insert/update/delete policies as well as select policies; use Supabase DB/RLS tests where available and ensure tests cover allow and deny paths.
+## 11. Vercel, GitHub and MCP usage
 
-### Data and regression safety
+### GitHub MCP
 
-- Seed/reset scripts clearly target a disposable local/development database and never silently reset production.
-- Re-run migrations from a clean database and verify the migration history.
-- Check for accidental network calls or privileged access in Client Components.
-- Exercise authenticated server actions/routes with missing, expired, and unauthorized sessions.
+Use it for repo/branch/PR information and only explicitly authorized actions. Review diff and test status before proposing changes. Never expose secrets or real user/supplier information in issues, commits or PRs.
 
-## 14. GitHub, Vercel, and environment workflow
+### Supabase MCP
 
-Use separate local/development, Preview, and Production environments. Preview should use development/test Supabase resources and synthetic data, not production supplier records. Production should use separate protected credentials/project settings.
+Verify project reference and environment first. Prefer read-only schema/policy inspection during audit. Use local/development for migration testing. Keep migrations in Git. Before applying remote changes, read the entire SQL, evaluate side effects and ensure it corresponds to a reviewed migration. No production destructive operation without explicit authorization.
 
-- Prefer branch/PR-based changes and Vercel Preview deployments for verification.
-- Never copy environment secret values into the repository or PR description. `.env.example` contains variable names and safe placeholders only.
-- Use Vercel MCP to inspect project settings, build/deployment status, and logs when useful. Do not change production environment variables, domains, protection settings, or promote a deployment without explicit authorization.
-- Vercel deployment is not the same as database migration. Ensure the target database has the committed migrations applied safely before treating a deployment as functional.
-- Use GitHub MCP to inspect repository state or help with explicitly requested repository/PR actions. Review changed files and tests before any commit/push/PR/merge operation.
-- Public repository contents must be safe for publication: synthetic fixtures only, no secrets, no exported private data, no internal-only documents, and no personal information that is irrelevant to the implementation.
-- Add/update `.gitignore` for `.env*` (with explicit allow-list for `.env.example`), local Supabase state, build artifacts, logs, and generated caches.
+### Vercel MCP
 
-## 15. Agent skills and current documentation
+Inspect settings, preview deployments and logs as needed. Keep Preview on a development/test Supabase project and synthetic data. A successful Vercel build does not prove database workflow correctness. Do not alter production secrets/domains/promote production without explicit authorization.
 
-Skills are installed as separate `SKILL.md` packages, not pasted wholesale into this file. Keep this file concise enough to be reliably loaded every session; load detailed skills on demand. OpenCode searches project-level `.agents/skills/` in addition to its OpenCode-specific skill paths. Install project-level skills from the repository root and choose OpenCode/project scope in the installer if prompted. Review upstream licenses before committing copied skill files to a public repository.
+Never place a user's private uploaded synopsis/report/presentation or private project credentials into the public repository. If project docs are copied into the repository, review whether they are intended for public release and remove irrelevant personal/academic identifiers. This `AGENTS.md` itself should be safe for the intended public repo.
 
-Suggested skills (use Bun, never `npx`):
+## 12. Documentation to maintain
 
-```sh
-bunx skills add supabase/agent-skills --skill supabase
-bunx skills add supabase/agent-skills --skill supabase-postgres-best-practices
-bunx skills add vercel/next.js
-bunx skills add vercel-labs/agent-skills --skill vercel-react-best-practices
-bunx skills add vercel-labs/agent-skills --skill deploy-to-vercel
-```
+Create or update these only when useful, without duplicating the whole root instruction file:
 
-Install only the skills that apply and check their current source/IDs if a command changes. The core Next.js guidance also comes from the version-matched docs bundled inside the installed `next` package.
+- `docs/functional-completion-matrix.md` — every feature/control, roles, tested path, current status and evidence.
+- `docs/risk-scoring.md` — formula, provisional assumptions, normalization, thresholds and examples.
+- `docs/architecture.md` — actual frontend/server/Supabase data path, auth, RLS and migration approach.
+- `docs/testing.md` — reproducible commands, database fixtures, test boundaries and manual acceptance walkthrough.
+- `README.md` and `.env.example` — accurate setup using Bun and Supabase placeholders only.
 
-Use these official sources as starting points; prefer MCP `search_docs` and installed skills when available:
+Keep docs aligned with current source. Do not document planned functionality as implemented.
 
-- Next.js AI coding agents and bundled docs: https://nextjs.org/docs/app/guides/ai-agents
-- Next.js App Router: https://nextjs.org/docs/app
-- Next.js authentication guidance: https://nextjs.org/docs/app/guides/authentication
-- Supabase + Next.js quickstart: https://supabase.com/docs/guides/getting-started/quickstarts/nextjs
-- Supabase server-side auth: https://supabase.com/docs/guides/auth/server-side
-- Supabase Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
-- Supabase MCP security and configuration: https://supabase.com/docs/guides/ai-tools/mcp
-- Supabase AI tools and skills: https://supabase.com/docs/guides/ai-tools
-- Vercel agent skills: https://vercel.com/docs/agent-resources/skills
-- Vercel Git deployments/environments: https://vercel.com/docs/git and https://vercel.com/docs/deployments/environments
-- Bun package manager and lockfile: https://bun.com/docs/pm/cli/install and https://bun.com/docs/pm/lockfile
-- OpenCode instructions: https://opencode.ai/docs/instructions/
-- OpenCode skills: https://opencode.ai/docs/skills/
-- OpenCode agents: https://opencode.ai/docs/agents/
+## 13. Required execution and final report
 
-For Next.js changes, inspect the applicable file under `node_modules/next/dist/docs/` after `bun install`. For Supabase changes, use the Supabase skill and current official docs before choosing APIs or RLS patterns. Platform capabilities and skill locations can change; verify rather than assuming.
+Do not stop after a broad audit, architecture proposal, task checklist, or first successful build. Continue through the highest-priority incomplete modules, testing each vertical slice, until the full documented MVP is verified or a specific external blocker prevents progress. Avoid one huge risky rewrite: work module by module, rerun checks, and maintain the matrix.
 
-## 16. Task execution and reporting format
+At the end of a work session, report:
 
-For any non-trivial task, use this sequence:
+1. Modules completed and actually verified.
+2. Modules partially implemented, unverified, blocked, or explicitly out of scope.
+3. Specific routes/components/server actions/migrations changed.
+4. Tests/commands actually run and their exact outcomes.
+5. Security/RLS coverage and any missing negative tests.
+6. Supabase/Vercel MCP actions performed (environment specified, no secrets echoed).
+7. Exact next item to continue with.
 
-1. **Understand:** inspect current implementation, docs, git status, and relevant skill/documentation.
-2. **Plan:** summarize the intended change, security/database impact, files likely to change, and verification steps.
-3. **Implement:** deliver a vertical slice; keep changes scoped; add migrations/tests where required.
-4. **Verify:** run targeted tests, type-check, lint, build, and relevant database/RLS tests as feasible.
-5. **Review:** inspect diff, secrets, migrations, authorization paths, and side effects.
-6. **Report:** state changed behavior, files/migrations, commands and actual results, manual steps still needed, and remaining risks.
+**Priority order:** existing behavior preserved → correct data integrity → server authorization/RLS → complete full-stack workflows → tests/evidence → accessibility/error handling → visual polish → future extensions.
 
-When blocked by missing credentials, external service access, unavailable MCP tools, or an unconfigured database, continue with the safe work that can be done locally. Report the exact blocker and leave clear setup instructions; do not fabricate a successful integration test or remote change.
+A green build is necessary but not sufficient. The definition of done is that the user can complete the documented SOP demonstration from login to reporting with real Supabase-backed state, correct role boundaries, accurate scoring/explanations, preserved history, and passing functional/security tests.
 
-**Priority order:** safety and data integrity → correct authorization/RLS → end-to-end domain workflow → tests/observability → usability/accessibility → visual polish → future extensions.
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 
-const uuid = z.uuid();
+const uuid = z.guid();
 const shortText = z.string().trim().min(1).max(200);
 const rationaleText = z.string().trim().min(3).max(4000);
 const optionalNote = z.string().trim().max(4000);

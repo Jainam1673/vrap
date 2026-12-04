@@ -63,12 +63,18 @@ Read this before changing anything:
 ## Testing
 
 ```sh
-bun test                  # pure domain units: scoring, lifecycle transitions
-bunx supabase test db     # pgTAP RLS/policy tests against the local database
+bun install --frozen-lockfile
 bun run typecheck
 bun run lint
+bun test                  # pure domain units: scoring, lifecycle, validation
 bun run build
+bunx supabase db reset    # local disposable DB: migrations + fictional seed
+bunx supabase test db     # pgTAP RLS/policy tests
+bun run dev               # required for the browser walkthrough
+bun run test:e2e          # resets only the local demo fixture, then runs Playwright
 ```
+
+See [docs/testing.md](docs/testing.md) for local Supabase setup and demo-account instructions.
 
 CI should install with `bun install --frozen-lockfile` and run checks through Bun. Tests must prove behavior (allow and deny paths, invalid and unauthorized requests), not merely that routes render.
 
@@ -79,10 +85,13 @@ The following were executed locally with Bun 1.4.4 and passed:
 - `bun install --frozen-lockfile`
 - `bun run typecheck` (no errors)
 - `bun run lint` (no errors)
-- `bun test` — 38 passing tests across scoring, evidence confidence, resilience, authorization and input validation
+- `bun test` — 40 passing tests across scoring, evidence confidence, resilience, authorization, validation and workflow transitions
 - `bun run build` — Next.js 16.4.5 production build completed
+- `bunx supabase start` and `bunx supabase db reset` — all five migrations and the fictional seed applied successfully to a fresh disposable local database
+- `bunx supabase test db` — 38 pgTAP RLS tests passed
+- `bun run test:e2e` — 10 browser checks passed against the running app and local Supabase
 
-Not verified: migration replay, pgTAP RLS policies, seed load, login flow, any end-to-end workflow against a real database, and any remote or deployment action. No local PostgreSQL server, Supabase CLI stack or reachable development Supabase project was available, so database-dependent behavior remains untested. No remote project, repository or deployment was created or modified.
+Not verified: remote Supabase project behavior, Vercel preview/production deployment, practitioner/user evaluation, file uploads (out of scope), and production hardening. No remote Supabase project, GitHub repository or Vercel deployment was created or modified.
 
 ## Documentation
 

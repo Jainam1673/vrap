@@ -476,7 +476,8 @@ begin
     raise exception 'assessment identity, vendor, template and version are immutable';
   end if;
 
-  if not (public.vrap_is_admin() or public.vrap_is_approver()) then
+  if public.vrap_current_role() is not null
+     and not (public.vrap_is_admin() or public.vrap_is_approver()) then
     if new.decision is distinct from old.decision
        or new.decision_rationale is distinct from old.decision_rationale
        or new.decision_by is distinct from old.decision_by
@@ -618,7 +619,8 @@ begin
     raise exception 'exception identity, vendor and proposer are immutable';
   end if;
 
-  if not (public.vrap_is_admin() or public.vrap_is_approver()) then
+  if public.vrap_current_role() is not null
+     and not (public.vrap_is_admin() or public.vrap_is_approver()) then
     if new.status is distinct from old.status
        or new.decided_by is distinct from old.decided_by
        or new.decided_at is distinct from old.decided_at then

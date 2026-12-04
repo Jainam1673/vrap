@@ -12,6 +12,7 @@ import {
   type InherentFactors,
 } from '../src/lib/domain/scoring';
 import { ROLE_PERMISSIONS, assertCan, can, isInternalRole, type Permission, type Role } from '../src/lib/domain/authz';
+import { assessmentCompleteness, canTransition } from '../src/lib/domain/workflow';
 import {
   actionSchema,
   decisionSchema,
@@ -437,6 +438,12 @@ describe('input validation schemas', () => {
     expect(vendorSchema.safeParse({ ...validVendor, criticality: 'urgent' }).success).toBe(false);
   });
 
+  it('accepts deterministic fixture-style identifiers and rejects malformed identifiers', () => {
+    const fixtureId = '50000000-0000-0000-0000-000000000002';
+    expect(responseUpdateSchema.safeParse({ assessmentId: fixtureId, questionId: fixtureId, answer: 'yes' }).success).toBe(true);
+    expect(responseUpdateSchema.safeParse({ assessmentId: 'not-a-uuid', questionId: fixtureId, answer: 'yes' }).success).toBe(false);
+  });
+
   it('requires UUIDs and an enumerated answer for response updates', () => {
     expect(responseUpdateSchema.safeParse({ assessmentId: UUID, questionId: OTHER_UUID, answer: 'partial' }).success).toBe(true);
     expect(responseUpdateSchema.safeParse({ assessmentId: 'not-a-uuid', questionId: OTHER_UUID, answer: 'yes' }).success).toBe(false);
@@ -477,6 +484,23 @@ describe('input validation schemas', () => {
     expect(exceptionSchema.safeParse(exception).success).toBe(true);
     expect(exceptionSchema.safeParse({ ...exception, expiryDate: 'not-a-date' }).success).toBe(false);
     expect(exceptionSchema.safeParse({ ...exception, compControls: 'x' }).success).toBe(false);
+  });
+
+  it('enforces assessment state transitions and completeness', () => {
+    expect(canTransition('draft', 'vendor_complete')).toBe(true);
+    expect(canTransition('vendor_complete', 'in_review')).toBe(true);
+    expect(canTransition('in_review', 'decision')).toBe(true);
+    expect(canTransition('decision', 'draft')).toBe(false);
+    expect(canTransition('draft', 'decision')).toBe(false);
+    const incomplete = assessmentCompleteness([
+      { questionId: 'a', prompt: 'Q1', answer: 'yes' },
+      { questionId: 'b', prompt: 'Q2', answer: null },
+    ]);
+    expect(incomplete.complete).toBe(false);
+    expect(incomplete.missing).toEqual(['Q2']);
+    const complete = assessmentCompleteness([{ questionId: 'a', prompt: 'Q1', answer: 'na' }]);
+    expect(complete.complete).toBe(true);
+    expect(assessmentCompleteness([]).complete).toBe(false);
   });
 
   it('requires owned, due-dated actions with a vendor UUID', () => {

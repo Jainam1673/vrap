@@ -209,7 +209,10 @@ values
    DATE '2026-05-31', 'rejected', 'Superseded; request 2026 report.', '00000000-0000-0000-0000-0000000000a2'::uuid, TIMESTAMPTZ '2026-06-02T09:00:00Z'),
   ('70000000-0000-0000-0000-000000000006'::uuid, '10000000-0000-0000-0000-000000000004'::uuid,
    'Continuity exercise outcome', 'test result', 'evergreen-exercise-2025.pdf (label only)', 'D. Weber',
-   DATE '2026-11-30', 'submitted', null, '00000000-0000-0000-0000-0000000000a2'::uuid, TIMESTAMPTZ '2026-11-02T09:00:00Z')
+   DATE '2026-11-30', 'submitted', null, '00000000-0000-0000-0000-0000000000a2'::uuid, TIMESTAMPTZ '2026-11-02T09:00:00Z'),
+  ('70000000-0000-0000-0000-000000000007'::uuid, '10000000-0000-0000-0000-000000000001'::uuid,
+    'Independent assurance report 2025', 'assurance report', 'nimbus-assurance-2025.pdf (label only)', 'A. Okafor',
+    DATE '2026-05-31', 'verified', 'Stale: 2026 report requested.', '00000000-0000-0000-0000-0000000000a2'::uuid, TIMESTAMPTZ '2026-10-08T09:00:00Z')
 on conflict (id) do nothing;
 
 insert into public.response_evidence (response_id, evidence_id)
@@ -218,7 +221,7 @@ values
   ('60000000-0000-0000-0000-000000000003'::uuid, '70000000-0000-0000-0000-000000000002'::uuid),
   ('60000000-0000-0000-0000-000000000005'::uuid, '70000000-0000-0000-0000-000000000003'::uuid),
   ('60000000-0000-0000-0000-000000000011'::uuid, '70000000-0000-0000-0000-000000000004'::uuid),
-  ('60000000-0000-0000-0000-000000000008'::uuid, '70000000-0000-0000-0000-000000000005'::uuid)
+  ('60000000-0000-0000-0000-000000000008'::uuid, '70000000-0000-0000-0000-000000000007'::uuid)
 on conflict do nothing;
 
 -- ---------------------------------------------------------------------------

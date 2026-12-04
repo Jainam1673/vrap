@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge as ShadcnBadge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
@@ -16,16 +21,20 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="panel">
-      {title ? <h2>{title}</h2> : null}
-      {children}
-    </section>
+    <Card className="gap-3 py-4">
+      {title ? (
+        <CardHeader>
+          <CardTitle className="text-base">{title}</CardTitle>
+        </CardHeader>
+      ) : null}
+      <CardContent className="px-4">{children}</CardContent>
+    </Card>
   );
 }
 
 export function Badge({ children, tone }: { children: ReactNode; tone?: "danger" | "warn" | "ok" }) {
-  const className = tone ? `badge badge--${tone}` : "badge";
-  return <span className={className}>{children}</span>;
+  const variant = tone === "danger" ? "destructive" : tone === "warn" ? "outline" : tone === "ok" ? "secondary" : "default";
+  return <ShadcnBadge variant={variant}>{children}</ShadcnBadge>;
 }
 
 /** Status is always written as text, never conveyed by colour alone. */
@@ -43,40 +52,52 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+  return (
+    <Empty className="min-h-24 border-dashed py-6">
+      <EmptyHeader>
+        <EmptyTitle className="text-sm">Nothing to show</EmptyTitle>
+        <EmptyDescription>{children}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
 }
 
 export function ErrorState({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : "The data could not be loaded.";
   return (
-    <div className="notice notice--warn" role="alert">
-      <strong>Data unavailable.</strong> {message}
-      <p className="muted" style={{ marginTop: ".5rem" }}>
-        Check that a development Supabase project is configured and that the committed migrations are applied.
-      </p>
-    </div>
+    <Alert variant="destructive" role="alert">
+      <AlertTitle>Data unavailable.</AlertTitle>
+      <AlertDescription>
+        {message}
+        <p className="mt-2 text-muted-foreground">
+          Check that a development Supabase project is configured and that the committed migrations are applied.
+        </p>
+      </AlertDescription>
+    </Alert>
   );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="panel">
-      <div className="stat">{value}</div>
-      <div className="stat-label">{label}</div>
-      {hint ? <small>{hint}</small> : null}
-    </div>
+    <Card className="gap-1 py-4">
+      <CardContent className="px-4">
+        <div className="text-2xl font-semibold">{value}</div>
+        <div className="text-sm text-muted-foreground">{label}</div>
+        {hint ? <small>{hint}</small> : null}
+      </CardContent>
+    </Card>
   );
 }
 
 export function TABLE_HEADERS({ labels }: { labels: string[] }) {
   return (
-    <thead>
-      <tr>
+    <TableHeader>
+      <TableRow>
         {labels.map((label) => (
-          <th key={label} scope="col">{label}</th>
+          <TableHead key={label} scope="col">{label}</TableHead>
         ))}
-      </tr>
-    </thead>
+      </TableRow>
+    </TableHeader>
   );
 }
 

@@ -12,6 +12,7 @@ const credentialsSchema = z.object({
 });
 
 export async function signIn(_state: ActionState, formData: FormData): Promise<ActionState> {
+  let signedIn = false;
   try {
     if (!getSupabaseConfig()) throw new Error("Supabase is not configured. See .env.example.");
     const parsed = credentialsSchema.safeParse({
@@ -23,10 +24,13 @@ export async function signIn(_state: ActionState, formData: FormData): Promise<A
     const supabase = await createClient();
     const { error } = await supabase.auth.signInWithPassword(parsed.data);
     if (error) return actionError(new Error("Sign-in failed. Check your credentials and account status."));
-    return actionSuccess("Signed in.");
+    signedIn = true;
   } catch (error) {
     return actionError(error);
   }
+  // Outside try/catch so Next.js's redirect sentinel is never swallowed.
+  if (signedIn) redirect("/dashboard");
+  return actionSuccess("Signed in.");
 }
 
 export async function signOut(_formData?: FormData): Promise<void> {

@@ -3,6 +3,7 @@ import { getExceptions, isConfigured } from "@/lib/data/queries";
 import { requireSession } from "@/lib/auth/require";
 import { can } from "@/lib/domain/authz";
 import { EmptyState, ErrorState, PageHeader, Panel, StatusBadge, TABLE_HEADERS, formatDate } from "@/components/ui";
+import { Table } from "@/components/ui/table"
 
 export default async function ExceptionsPage() {
   const session = await requireSession();
@@ -23,7 +24,7 @@ export default async function ExceptionsPage() {
       <PageHeader title="Risk exceptions" description="Time-limited, human-decided exceptions with compensating controls and expiry." />
       <Panel>
         {exceptions.length === 0 ? <EmptyState>No exceptions are visible.</EmptyState> : (
-          <table>
+          <Table>
             <TABLE_HEADERS labels={["Exception", "Vendor", "Status", "Expires", "Rationale"]} />
             <tbody>
               {exceptions.map((e) => (
@@ -36,7 +37,7 @@ export default async function ExceptionsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
     </>

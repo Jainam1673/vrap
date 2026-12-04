@@ -74,22 +74,22 @@ on conflict (id) do nothing;
 
 insert into public.response (id, assessment_id, question_id, answer)
 values
-  ('r0000000-0000-0000-0000-000000000001'::uuid, 'a0000000-0000-0000-0000-000000000001'::uuid,
+  ('c0000000-0000-0000-0000-000000000001'::uuid, 'a0000000-0000-0000-0000-000000000001'::uuid,
    'f0000000-0000-0000-0000-000000000001'::uuid, 'no'),
-  ('r0000000-0000-0000-0000-000000000002'::uuid, 'a0000000-0000-0000-0000-000000000002'::uuid,
+  ('c0000000-0000-0000-0000-000000000002'::uuid, 'a0000000-0000-0000-0000-000000000002'::uuid,
    'f0000000-0000-0000-0000-000000000001'::uuid, 'no')
 on conflict (id) do nothing;
 
 insert into public.evidence (id, vendor_id, title, type, filename_reference, status)
 values
-  ('v0000000-0000-0000-0000-000000000001'::uuid, 'd0000000-0000-0000-0000-000000000001'::uuid,
+  ('c2000000-0000-0000-0000-000000000001'::uuid, 'd0000000-0000-0000-0000-000000000001'::uuid,
    'Evidence A', 'policy', 'evidence-a.txt (label only)', 'submitted'),
-  ('v0000000-0000-0000-0000-000000000002'::uuid, 'd0000000-0000-0000-0000-000000000002'::uuid,
+  ('c2000000-0000-0000-0000-000000000002'::uuid, 'd0000000-0000-0000-0000-000000000002'::uuid,
    'Evidence B', 'policy', 'evidence-b.txt (label only)', 'submitted')
 on conflict (id) do nothing;
 
 insert into public.remediation_action (id, vendor_id, title, owner_user_id, status)
-values ('t0000000-0000-0000-0000-000000000001'::uuid,
+values ('c3000000-0000-0000-0000-000000000001'::uuid,
         'd0000000-0000-0000-0000-000000000001'::uuid, 'Fix finding',
         '00000000-0000-0000-0000-0000000000b4'::uuid, 'open')
 on conflict (id) do nothing;
@@ -127,10 +127,10 @@ select is((select count(*)::bigint from public.assessment
            where id = 'a0000000-0000-0000-0000-000000000002'::uuid), 0::bigint,
           'vendor rep cannot select unassigned assessment');
 select is((select count(*)::bigint from public.response
-           where id = 'r0000000-0000-0000-0000-000000000002'::uuid), 0::bigint,
+           where id = 'c0000000-0000-0000-0000-000000000002'::uuid), 0::bigint,
           'vendor rep cannot select unassigned response');
 select is((select count(*)::bigint from public.evidence
-           where id = 'v0000000-0000-0000-0000-000000000002'::uuid), 0::bigint,
+           where id = 'c2000000-0000-0000-0000-000000000002'::uuid), 0::bigint,
           'vendor rep cannot select unassigned evidence');
 
 select is((select count(*)::bigint from public.vendor
@@ -162,26 +162,26 @@ select is((select count(*)::bigint from public.assessment
              and recommendation is not null), 0::bigint,
           'vendor rep cannot record a recommendation');
 select throws_ok($$ update public.evidence set status = 'verified'::public.vrap_evidence_status
-                     where id = 'v0000000-0000-0000-0000-000000000001'::uuid $$,
+                     where id = 'c2000000-0000-0000-0000-000000000001'::uuid $$,
                  'P0001', null, 'vendor rep cannot change evidence review status');
 select lives_ok($$ insert into public.evidence
                      (id, vendor_id, title, type, filename_reference)
-                     values ('v0000000-0000-0000-0000-000000000009'::uuid,
+                     values ('c2000000-0000-0000-0000-000000000009'::uuid,
                              'd0000000-0000-0000-0000-000000000001'::uuid,
                              'Rep supplied metadata', 'policy', 'rep-label.txt (label only)') $$,
                  'vendor rep may submit evidence metadata for assigned vendor');
 
 select lives_ok($$ update public.response set answer = 'yes'::public.vrap_answer
-                     where id = 'r0000000-0000-0000-0000-000000000001'::uuid $$,
+                     where id = 'c0000000-0000-0000-0000-000000000001'::uuid $$,
                  'vendor rep may update answer on assigned response');
 select is((select answer::text from public.response
-           where id = 'r0000000-0000-0000-0000-000000000001'::uuid), 'yes',
+           where id = 'c0000000-0000-0000-0000-000000000001'::uuid), 'yes',
           'vendor rep answer change persisted');
 select lives_ok($$ update public.remediation_action set status = 'done'::public.vrap_action_status
-                     where id = 't0000000-0000-0000-0000-000000000001'::uuid $$,
+                     where id = 'c3000000-0000-0000-0000-000000000001'::uuid $$,
                  'vendor rep may update status on own remediation action');
 select is((select status::text from public.remediation_action
-           where id = 't0000000-0000-0000-0000-000000000001'::uuid), 'done',
+           where id = 'c3000000-0000-0000-0000-000000000001'::uuid), 'done',
           'vendor rep action status change persisted');
 reset role;
 
@@ -192,7 +192,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b3';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select is((select answer::text from public.response
-           where id = 'r0000000-0000-0000-0000-000000000001'::uuid), 'yes',
+           where id = 'c0000000-0000-0000-0000-000000000001'::uuid), 'yes',
           'approver cannot edit response answer');
 reset role;
 
@@ -200,10 +200,10 @@ set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select lives_ok($$ update public.response set answer = 'no'::public.vrap_answer
-                     where id = 'r0000000-0000-0000-0000-000000000001'::uuid $$,
+                     where id = 'c0000000-0000-0000-0000-000000000001'::uuid $$,
                  'reviewer can edit response answer');
 select is((select answer::text from public.response
-           where id = 'r0000000-0000-0000-0000-000000000001'::uuid), 'no',
+           where id = 'c0000000-0000-0000-0000-000000000001'::uuid), 'no',
           'reviewer answer change persisted');
 
 -- ---------------------------------------------------------------------------

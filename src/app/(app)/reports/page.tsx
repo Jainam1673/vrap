@@ -3,6 +3,8 @@ import { getReportSummary, isConfigured } from "@/lib/data/queries";
 import { requireSession } from "@/lib/auth/require";
 import { can } from "@/lib/domain/authz";
 import { EmptyState, ErrorState, PageHeader, Panel, Stat, StatusBadge, TABLE_HEADERS, formatDate } from "@/components/ui";
+import { Table } from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
 
 export default async function ReportsPage() {
   const session = await requireSession();
@@ -22,7 +24,12 @@ export default async function ReportsPage() {
       <PageHeader
         title="Reports"
         description={`Generated ${formatDate(report.generatedAt)}. Synthetic demonstration data only — not a compliance certificate.`}
-        actions={<span className="muted">Printable view — use your browser&apos;s print command</span>}
+        actions={
+          <div className="row">
+            <Button variant="outline" nativeButton={false} render={<a href="/reports/export" />}>Export CSV</Button>
+            <span className="muted">Print via your browser</span>
+          </div>
+        }
       />
       <div className="grid grid-3" style={{ marginBottom: "1rem" }}>
         <Stat label="Vendors" value={report.vendorCount} />
@@ -34,7 +41,7 @@ export default async function ReportsPage() {
       </div>
       <Panel title="Per-vendor summary">
         {report.vendors.length === 0 ? <EmptyState>No vendors are visible.</EmptyState> : (
-          <table>
+          <Table>
             <TABLE_HEADERS labels={["Vendor", "Latest version", "Status", "Decision", "Resilience"]} />
             <tbody>
               {report.vendors.map((v) => (
@@ -47,7 +54,7 @@ export default async function ReportsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
         <p className="muted">Use your browser&apos;s print command for a paper or PDF copy. Scores are decision aids; they do not certify compliance.</p>
       </Panel>

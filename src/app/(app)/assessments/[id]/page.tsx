@@ -11,9 +11,20 @@ import { ActionForm } from "@/components/action-form";
 import { linkEvidence } from "@/app/actions/evidence";
 import { recordDecision, saveRecommendation, submitAssessment as submit, updateResponse } from "@/app/actions/assessments";
 import { EmptyState, ErrorState, PageHeader, Panel, StatusBadge, formatDate } from "@/components/ui";
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Table } from "@/components/ui/table"
 
-export default async function AssessmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AssessmentDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ submitted?: string; decided?: string }>;
+}) {
   const { id } = await params;
+  const { submitted, decided } = await searchParams;
   const session = await requireSession();
   if (!isConfigured()) return <ErrorState error="Supabase is not configured." />;
 
@@ -56,6 +67,17 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
         actions={<StatusBadge status={assessment.status} />}
       />
 
+      {submitted === "1" ? (
+        <div className="notice" role="status" style={{ marginBottom: "1rem" }}>
+          Assessment submitted for review. Responses are now locked for this version.
+        </div>
+      ) : null}
+      {decided === "1" ? (
+        <div className="notice" role="status" style={{ marginBottom: "1rem" }}>
+          Human decision recorded with its rationale, actor and reassessment horizon.
+        </div>
+      ) : null}
+
       <div className="grid grid-3" style={{ marginBottom: "1rem" }}>
         <Panel title="Inherent risk">
           <strong>{inherent.score === null ? "Not calculable" : `${inherent.score} / 100`}</strong>{" "}
@@ -78,7 +100,7 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
 
       <Panel title="Questionnaire responses">
         {questions.length === 0 ? <EmptyState>No questions are configured for this template.</EmptyState> : (
-          <table>
+          <Table>
             <thead><tr><th scope="col">Domain / question</th><th scope="col">Weight</th><th scope="col">Answer</th><th scope="col">Comment & evidence</th></tr></thead>
             <tbody>
               {responses.map(({ question, response, evidence: linked }) => (
@@ -89,14 +111,14 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
                     {response?.answer ? <StatusBadge status={response.answer} /> : "Not answered"}
                     {editable ? (
                       <ActionForm action={updateResponse} submitLabel="Save answer">
-                        <input type="hidden" name="assessmentId" value={assessment.id} />
-                        <input type="hidden" name="questionId" value={question.id} />
-                        <select name="answer" defaultValue={response?.answer ?? ""} aria-label={`Answer for ${question.prompt}`}>
-                          <option value="">Select…</option>
-                          <option value="yes">Yes</option><option value="partial">Partial</option>
-                          <option value="no">No</option><option value="na">N/A</option>
-                        </select>
-                        <textarea name="comment" defaultValue={response?.comment ?? ""} aria-label={`Comment for ${question.prompt}`} />
+                        <Input type="hidden" name="assessmentId" value={assessment.id} />
+                        <Input type="hidden" name="questionId" value={question.id} />
+                        <NativeSelect name="answer" defaultValue={response?.answer ?? ""} aria-label={`Answer for ${question.prompt}`}>
+                          <NativeSelectOption value="">Select…</NativeSelectOption>
+                          <NativeSelectOption value="yes">Yes</NativeSelectOption><NativeSelectOption value="partial">Partial</NativeSelectOption>
+                          <NativeSelectOption value="no">No</NativeSelectOption><NativeSelectOption value="na">N/A</NativeSelectOption>
+                        </NativeSelect>
+                        <Textarea name="comment" defaultValue={response?.comment ?? ""} aria-label={`Comment for ${question.prompt}`} />
                       </ActionForm>
                     ) : null}
                   </td>
@@ -104,23 +126,23 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
                     {linked.length === 0 ? "No linked evidence" : linked.map((e) => <div key={e.id}>{e.title} — <StatusBadge status={e.status} /></div>)}
                     {editable && evidence.length > 0 ? (
                       <ActionForm action={linkEvidence} submitLabel="Link evidence">
-                        <input type="hidden" name="assessmentId" value={assessment.id} />
-                        <input type="hidden" name="responseId" value={response?.id ?? ""} />
-                        <select name="evidenceId" aria-label="Evidence to link">
-                          <option value="">Select…</option>
-                          {evidence.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
-                        </select>
+                        <Input type="hidden" name="assessmentId" value={assessment.id} />
+                        <Input type="hidden" name="responseId" value={response?.id ?? ""} />
+                        <NativeSelect name="evidenceId" aria-label="Evidence to link">
+                          <NativeSelectOption value="">Select…</NativeSelectOption>
+                          {evidence.map((e) => <NativeSelectOption key={e.id} value={e.id}>{e.title}</NativeSelectOption>)}
+                        </NativeSelect>
                       </ActionForm>
                     ) : null}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
         {editable && assessment.status === "draft" ? (
           <ActionForm action={submit} submitLabel="Submit responses for review" confirm="Submit this assessment for review?">
-            <input type="hidden" name="assessmentId" value={assessment.id} />
+            <Input type="hidden" name="assessmentId" value={assessment.id} />
           </ActionForm>
         ) : null}
       </Panel>
@@ -131,14 +153,14 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
           {assessment.recommendation ? <p>Recommendation: <StatusBadge status={assessment.recommendation} /></p> : null}
           {mayRecommend ? (
             <ActionForm action={saveRecommendation} submitLabel="Record recommendation">
-              <input type="hidden" name="assessmentId" value={assessment.id} />
+              <Input type="hidden" name="assessmentId" value={assessment.id} />
               <label htmlFor="recommendation">Recommendation</label>
-              <select id="recommendation" name="recommendation" defaultValue="approve">
-                <option value="approve">Approve</option><option value="conditional">Conditional</option>
-                <option value="on_hold">On hold</option><option value="reject">Reject</option>
-              </select>
+              <NativeSelect id="recommendation" name="recommendation" defaultValue="approve">
+                <NativeSelectOption value="approve">Approve</NativeSelectOption><NativeSelectOption value="conditional">Conditional</NativeSelectOption>
+                <NativeSelectOption value="on_hold">On hold</NativeSelectOption><NativeSelectOption value="reject">Reject</NativeSelectOption>
+              </NativeSelect>
               <label htmlFor="reviewerRationale">Rationale, evidence support and gaps</label>
-              <textarea id="reviewerRationale" name="rationale" minLength={10} required defaultValue={assessment.reviewer_rationale ?? ""} />
+              <Textarea id="reviewerRationale" name="rationale" minLength={10} required defaultValue={assessment.reviewer_rationale ?? ""} />
             </ActionForm>
           ) : null}
         </Panel>
@@ -153,16 +175,16 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
           ) : <EmptyState>No human decision recorded. A score cannot decide a case.</EmptyState>}
           {mayDecide ? (
             <ActionForm action={recordDecision} submitLabel="Record decision" confirm="Record this human decision?">
-              <input type="hidden" name="assessmentId" value={assessment.id} />
+              <Input type="hidden" name="assessmentId" value={assessment.id} />
               <label htmlFor="decision">Decision</label>
-              <select id="decision" name="decision" defaultValue="conditional">
-                <option value="approved">Approved</option><option value="conditional">Conditionally approved</option>
-                <option value="on_hold">On hold</option><option value="rejected">Rejected</option>
-              </select>
+              <NativeSelect id="decision" name="decision" defaultValue="conditional">
+                <NativeSelectOption value="approved">Approved</NativeSelectOption><NativeSelectOption value="conditional">Conditionally approved</NativeSelectOption>
+                <NativeSelectOption value="on_hold">On hold</NativeSelectOption><NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+              </NativeSelect>
               <label htmlFor="decisionRationale">Decision rationale</label>
-              <textarea id="decisionRationale" name="rationale" minLength={10} required />
+              <Textarea id="decisionRationale" name="rationale" minLength={10} required />
               <label htmlFor="horizon">Reassessment horizon in days</label>
-              <input id="horizon" name="reassessmentHorizonDays" type="number" min={1} />
+              <Input id="horizon" name="reassessmentHorizonDays" type="number" min={1} />
             </ActionForm>
           ) : null}
         </Panel>

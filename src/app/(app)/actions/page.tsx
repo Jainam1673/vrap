@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getActions, isConfigured } from "@/lib/data/queries";
 import { requireSession } from "@/lib/auth/require";
 import { EmptyState, ErrorState, PageHeader, Panel, StatusBadge, TABLE_HEADERS, formatDate } from "@/components/ui";
+import { Table } from "@/components/ui/table"
 
 export default async function ActionsPage() {
   const session = await requireSession();
@@ -19,7 +20,7 @@ export default async function ActionsPage() {
       <PageHeader title="Findings & actions" description="Owned, due-dated remediation work with overdue states." />
       <Panel>
         {actions.length === 0 ? <EmptyState>No actions are visible to your account.</EmptyState> : (
-          <table>
+          <Table>
             <TABLE_HEADERS labels={["Action", "Vendor", "Owner", "Due", "Status"]} />
             <tbody>
               {actions.map((a) => (
@@ -32,7 +33,7 @@ export default async function ActionsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
     </>

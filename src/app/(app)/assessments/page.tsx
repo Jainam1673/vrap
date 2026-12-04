@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAssessments, isConfigured } from "@/lib/data/queries";
 import { requireSession } from "@/lib/auth/require";
 import { EmptyState, ErrorState, PageHeader, Panel, StatusBadge, TABLE_HEADERS } from "@/components/ui";
+import { Table } from "@/components/ui/table"
 
 export default async function AssessmentsPage() {
   await requireSession();
@@ -18,7 +19,7 @@ export default async function AssessmentsPage() {
       <PageHeader title="Assessments" description="Versioned questionnaires with due dates, responses and human decisions." />
       <Panel>
         {assessments.length === 0 ? <EmptyState>No assessments are visible to your account.</EmptyState> : (
-          <table>
+          <Table>
             <TABLE_HEADERS labels={["Vendor", "Version", "Due", "Status", "Decision"]} />
             <tbody>
               {assessments.map((a) => (
@@ -31,7 +32,7 @@ export default async function AssessmentsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
     </>

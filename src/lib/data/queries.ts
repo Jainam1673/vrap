@@ -48,6 +48,9 @@ export type DashboardData = {
   pendingDecisions: Array<AssessmentRow & { vendor: { name: string } | null }>;
   reassessmentsDue: VendorRow[];
   recentAudit: AuditEventRow[];
+  riskTiers: Array<{ band: string; count: number }>;
+  resilienceWatch: Array<{ vendorId: string; name: string; status: string }>;
+  openFindings: number;
   scoped: boolean;
 };
 
@@ -83,11 +86,14 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
       pendingDecisions: [],
       reassessmentsDue: vendors.filter((v) => v.next_reassessment_date && v.next_reassessment_date <= today),
       recentAudit: [],
+      riskTiers: [],
+      resilienceWatch: [],
+      openFindings: 0,
       scoped: true,
     };
   }
 
-  const [vendors, assessments, actions, evidence, decisions, due, audit] = await Promise.all([
+  const [vendors, assessments, actions, evidence, decisions, due, audit, scores, resilience, findings] = await Promise.all([
     unwrapList(supabase.from("vendor").select("*")),
     unwrapList(supabase.from("assessment").select("*, vendor(name)").in("status", ["draft", "vendor_complete"])),
     unwrapList(supabase.from("remediation_action").select("*, vendor(name)").in("status", ["open", "in_progress"])),
@@ -97,7 +103,24 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     unwrapList(
       supabase.from("audit_event").select("*").order("created_at", { ascending: false }).limit(12),
     ),
+    unwrapList(supabase.from("risk_score_record").select("inherent_band")),
+    unwrapList(supabase.from("resilience_record").select("vendor_id, readiness_status")),
+    unwrapList(supabase.from("finding").select("id").neq("status", "closed")),
   ]);
+
+  const tierCounts = new Map<string, number>();
+  for (const score of scores) {
+    if (!score.inherent_band) continue;
+    tierCounts.set(score.inherent_band, (tierCounts.get(score.inherent_band) ?? 0) + 1);
+  }
+  const byVendor = new Map(vendors.map((vendor) => [vendor.id, vendor.name]));
+  const watch = resilience
+    .filter((record) => record.readiness_status !== "ready")
+    .map((record) => ({
+      vendorId: record.vendor_id,
+      name: byVendor.get(record.vendor_id) ?? "Unknown vendor",
+      status: record.readiness_status,
+    }));
 
   return {
     vendorCount: vendors.length,
@@ -108,6 +131,9 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     pendingDecisions: decisions,
     reassessmentsDue: due,
     recentAudit: audit,
+    riskTiers: Array.from(tierCounts, ([band, count]) => ({ band, count })),
+    resilienceWatch: watch,
+    openFindings: findings.length,
     scoped: false,
   };
 }

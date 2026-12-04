@@ -41,6 +41,7 @@ export type BusinessServiceRow = {
   name: string;
   criticality: number;
   description: string | null;
+  owner_name: string | null;
 };
 
 export type DependencyRow = {

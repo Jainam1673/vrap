@@ -5,13 +5,39 @@ import { calculateInherentRisk, assessResilience, calculateEvidenceConfidence } 
 import { getVendorContext, isConfigured } from "@/lib/data/queries";
 import { ActionForm } from "@/components/action-form";
 import { createEvidence, reviewEvidence } from "@/app/actions/evidence";
-import { mapService, saveResilience, scheduleReassessment } from "@/app/actions/vendors";
+import { mapService, removeServiceMapping, saveResilience, scheduleReassessment, updateVendor } from "@/app/actions/vendors";
 import { createAction, createFinding, decideException, proposeException, updateActionStatus } from "@/app/actions/followup";
 import { issueAssessment, triggerReassessment } from "@/app/actions/assessments";
-import { EmptyState, ErrorState, PageHeader, Panel, StatusBadge, TABLE_HEADERS, formatDate } from "@/components/ui";
+import { EmptyState, ErrorState, PageHeader, StatusBadge, TABLE_HEADERS, formatDate } from "@/components/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { FormCheckbox } from "@/components/form-checkbox";
 
-export default async function VendorDetailPage({ params }: { params: Promise<{ id: string }> }) {
+function SectionCard({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{title}</CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 px-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+export default async function VendorDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ evidence?: string }>;
+}) {
   const { id } = await params;
+  const { evidence: evidenceFilter } = await searchParams;
   const session = await requireSession();
   if (!isConfigured()) return <ErrorState error="Supabase is not configured." />;
 
@@ -31,16 +57,10 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
     dataSensitivity: vendor.data_sensitivity,
     systemAccess: vendor.system_access,
     geographicExposure: vendor.geographic_exposure,
-    // 0–100 concentration mapped onto the illustrative 1–5 scale; omitted
-    // entirely when no service dependency exists.
     ...(maxConcentration > 0 ? { dependencyConcentration: Math.max(1, Math.ceil(maxConcentration / 20)) } : {}),
   });
   const confidence = calculateEvidenceConfidence(
-    context.evidence.map((e) => ({
-      status: e.status,
-      validUntil: e.valid_until,
-      linked: true,
-    })),
+    context.evidence.map((e) => ({ status: e.status, validUntil: e.valid_until, linked: true })),
   );
   const resilience = context.resilience
     ? assessResilience({
@@ -56,301 +76,426 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ i
       })
     : null;
 
+  const filteredEvidence = context.evidence.filter((item) => {
+    if (evidenceFilter === "expired") return Boolean(item.valid_until && item.valid_until < today);
+    if (evidenceFilter === "current") return Boolean(item.valid_until && item.valid_until >= today && ["verified", "submitted"].includes(item.status));
+    if (evidenceFilter === "attention") return !item.valid_until || item.valid_until < today || item.status === "rejected" || item.status === "clarification";
+    return true;
+  });
+  const evidenceTabs = [["all", "All"], ["attention", "Needs attention"], ["expired", "Expired"], ["current", "Current"]] as const;
+
   const mayIntake = can(session.role, "vendor.update");
   const mayReview = can(session.role, "evidence.review");
   const mayDecide = can(session.role, "exception.decide");
 
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={vendor.name}
         description={`${vendor.category ?? "Uncategorised"} — owner ${vendor.owner_name ?? "not recorded"}`}
         actions={<StatusBadge status={vendor.lifecycle_status} />}
       />
 
-      <div className="grid grid-3" style={{ marginBottom: "1rem" }}>
-        <Panel title="Inherent exposure (illustrative)">
-          <p><strong>{inherent.score === null ? "Not calculable" : `${inherent.score} / 100`}</strong>{" "}
-            {inherent.band ? <StatusBadge status={inherent.band.key} /> : null}</p>
-          <ul>
-            {inherent.breakdown.map((item) => (
-              <li key={item.key}>{item.label}: {item.rating} × {item.weight}% = {item.contribution}</li>
-            ))}
-          </ul>
-          {inherent.missing.length > 0 ? <p className="muted">Missing or invalid: {inherent.missing.join(", ")}. No zero-value substitution.</p> : null}
-          <small>Version {inherent.calculationVersion}. Decision aid only — not an approval or certification.</small>
-        </Panel>
+      <Tabs defaultValue="overview" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
+          <TabsTrigger value="evidence">Evidence</TabsTrigger>
+          <TabsTrigger value="assessments">Assessments</TabsTrigger>
+          <TabsTrigger value="followup">Findings & actions</TabsTrigger>
+          <TabsTrigger value="exceptions">Exceptions</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+        </TabsList>
 
-        <Panel title="Evidence confidence">
-          <p><strong>{confidence.score} / 100</strong> — {confidence.label}</p>
-          <ul>{confidence.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-          <small>Confidence is not proof that a control is absent or present.</small>
-        </Panel>
-
-        <Panel title="Resilience readiness (separate view)">
-          {resilience ? (
-            <>
-              <p><strong>{resilience.status.replaceAll("_", " ")}</strong></p>
-              <ul>{resilience.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-            </>
-          ) : <EmptyState>No resilience record yet.</EmptyState>}
-          <small>A plan does not guarantee recovery.</small>
-        </Panel>
-      </div>
-
-      <div className="grid grid-2">
-        <Panel title="Business-service dependencies">
-          {context.dependencies.length === 0 ? <EmptyState>No services mapped.</EmptyState> : (
-            <table>
-              <TABLE_HEADERS labels={["Service", "Criticality", "Dependency", "Concentration"]} />
-              <tbody>
-                {context.dependencies.map((d) => (
-                  <tr key={`${d.vendor_id}-${d.service_id}`}>
-                    <td>{d.service?.name ?? "Unknown"}</td>
-                    <td>{d.service?.criticality ?? "—"}</td>
-                    <td>{d.dependency_type}</td>
-                    <td>{d.concentration_pct === null ? "Not known" : `${d.concentration_pct}%`}</td>
-                  </tr>
+        <TabsContent value="overview" className="flex flex-col gap-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <SectionCard title="Inherent exposure (illustrative)" description="Factor values, weights and contributions">
+              <p className="text-2xl font-semibold">
+                {inherent.score === null ? "Not calculable" : `${inherent.score} / 100`}{" "}
+                {inherent.band ? <StatusBadge status={inherent.band.key} /> : null}
+              </p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {inherent.breakdown.map((item) => (
+                  <li key={item.key}>{item.label}: {item.rating} × {item.weight}% = {item.contribution}</li>
                 ))}
-              </tbody>
-            </table>
-          )}
+              </ul>
+              {inherent.missing.length > 0 ? <p className="muted">Missing or invalid: {inherent.missing.join(", ")}. No zero-value substitution.</p> : null}
+              <p className="muted">Version {inherent.calculationVersion}. Decision aid only — not an approval or certification.</p>
+            </SectionCard>
+
+            <SectionCard title="Evidence confidence" description="Completeness and freshness of metadata">
+              <p className="text-2xl font-semibold">{confidence.score} / 100 <span className="text-sm font-normal">— {confidence.label}</span></p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {confidence.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+              <p className="muted">Confidence is not proof that a control is absent or present.</p>
+            </SectionCard>
+
+            <SectionCard title="Resilience readiness (separate view)" description="Plan, exercise and recovery objective">
+              {resilience ? (
+                <>
+                  <p className="text-lg font-medium">{resilience.status.replaceAll("_", " ")}</p>
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {resilience.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                  </ul>
+                </>
+              ) : <EmptyState>No resilience record yet.</EmptyState>}
+              <p className="muted">A plan does not guarantee recovery.</p>
+            </SectionCard>
+          </div>
+          <SectionCard title="Record details" description="Ownership, classification and review horizon">
+            <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+              <div><dt className="muted">Internal owner</dt><dd className="font-medium">{vendor.owner_name ?? "Not recorded"}</dd></div>
+              <div><dt className="muted">Supplier contact</dt><dd className="font-medium">{vendor.contact ?? "Not recorded"}</dd></div>
+              <div><dt className="muted">Location</dt><dd className="font-medium">{vendor.location ?? "Not recorded"}</dd></div>
+              <div><dt className="muted">Lifecycle</dt><dd className="font-medium">{vendor.lifecycle_status.replaceAll("_", " ")}</dd></div>
+              <div><dt className="muted">Next reassessment</dt><dd className="font-medium">{formatDate(vendor.next_reassessment_date)}</dd></div>
+              <div><dt className="muted">Screening flags</dt><dd className="font-medium">Personal data: {vendor.personal_data ? "yes" : "no"} · AI use: {vendor.ai_use ? "yes" : "no"}</dd></div>
+            </dl>
+          </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="profile" className="flex flex-col gap-4">
           {mayIntake ? (
-            <ActionForm action={mapService} submitLabel="Map service">
-              <input type="hidden" name="vendorId" value={vendor.id} />
-              <label htmlFor="serviceId">Business service</label>
-              <select id="serviceId" name="serviceId" required>
-                <option value="">Select…</option>
-                {context.services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
-              </select>
-              <label htmlFor="dependencyType">Dependency type</label>
-              <select id="dependencyType" name="dependencyType" defaultValue="partial">
-                <option value="primary">Primary</option>
-                <option value="partial">Partial</option>
-                <option value="backup">Backup</option>
-              </select>
-              <label htmlFor="concentrationPct">Concentration % (optional)</label>
-              <input id="concentrationPct" name="concentrationPct" type="number" min={0} max={100} />
-            </ActionForm>
-          ) : null}
-        </Panel>
+            <SectionCard title="Vendor profile" description="Edit classification, ownership and exposure inputs">
+              <ActionForm action={updateVendor} submitLabel="Save vendor profile">
+                <Input type="hidden" name="id" value={vendor.id} />
+                <label htmlFor="editName">Vendor name</label>
+                <Input id="editName" name="name" defaultValue={vendor.name} required />
+                <label htmlFor="editCategory">Category</label>
+                <Input id="editCategory" name="category" defaultValue={vendor.category ?? ""} />
+                <label htmlFor="editLocation">Location</label>
+                <Input id="editLocation" name="location" defaultValue={vendor.location ?? ""} />
+                <label htmlFor="editOwner">Internal owner</label>
+                <Input id="editOwner" name="ownerName" defaultValue={vendor.owner_name ?? ""} />
+                <label htmlFor="editContact">Supplier contact</label>
+                <Input id="editContact" name="contact" defaultValue={vendor.contact ?? ""} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {([
+                    ["serviceCriticality", "Service criticality", vendor.service_criticality],
+                    ["dataSensitivity", "Data sensitivity", vendor.data_sensitivity],
+                    ["systemAccess", "System access", vendor.system_access],
+                    ["geographicExposure", "Geographic exposure", vendor.geographic_exposure],
+                  ] as const).map(([name, label, value]) => (
+                    <div key={name}>
+                      <label htmlFor={name}>{label} (1–5)</label>
+                      <Input id={name} name={name} type="number" min={1} max={5} defaultValue={value} />
+                    </div>
+                  ))}
+                </div>
+                <label htmlFor="editLifecycle">Lifecycle status</label>
+                <NativeSelect id="editLifecycle" name="lifecycleStatus" defaultValue={vendor.lifecycle_status}>
+                  <NativeSelectOption value="active">Active</NativeSelectOption>
+                  <NativeSelectOption value="under_review">Under review</NativeSelectOption>
+                  <NativeSelectOption value="on_hold">On hold</NativeSelectOption>
+                  <NativeSelectOption value="offboarded">Offboarded</NativeSelectOption>
+                </NativeSelect>
+                <FormCheckbox name="personalData" label="Processes personal data" defaultChecked={vendor.personal_data} />
+                <FormCheckbox name="aiUse" label="Uses AI in the supplied service" defaultChecked={vendor.ai_use} />
+                <label htmlFor="editNotes">Notes</label>
+                <Textarea id="editNotes" name="notes" defaultValue={vendor.notes ?? ""} />
+              </ActionForm>
+            </SectionCard>
+          ) : <EmptyState>Your role cannot edit vendor profiles.</EmptyState>}
+        </TabsContent>
 
-        <Panel title="Resilience record">
-          {mayIntake ? (
-            <ActionForm action={saveResilience} submitLabel="Save resilience record">
-              <input type="hidden" name="vendorId" value={vendor.id} />
-              <label htmlFor="continuityPlanStatus">Continuity plan status</label>
-              <select id="continuityPlanStatus" name="continuityPlanStatus" defaultValue={context.resilience?.continuity_plan_status ?? "none"}>
-                <option value="none">No plan</option>
-                <option value="draft">Draft</option>
-                <option value="approved">Approved</option>
-              </select>
-              <label htmlFor="lastExerciseDate">Last exercise date</label>
-              <input id="lastExerciseDate" name="lastExerciseDate" type="date" defaultValue={context.resilience?.last_exercise_date ?? ""} />
-              <label htmlFor="lastExerciseOutcome">Exercise outcome</label>
-              <select id="lastExerciseOutcome" name="lastExerciseOutcome" defaultValue={context.resilience?.last_exercise_outcome ?? ""}>
-                <option value="">Not recorded</option>
-                <option value="passed">Passed</option>
-                <option value="partial">Partial</option>
-                <option value="failed">Failed</option>
-                <option value="not_tested">Not tested</option>
-              </select>
-              <label htmlFor="rtoHours">RTO (hours)</label>
-              <input id="rtoHours" name="rtoHours" type="number" min={0} defaultValue={context.resilience?.rto_hours ?? ""} />
-              <label htmlFor="resilienceNotes">Notes and gaps</label>
-              <textarea id="resilienceNotes" name="notes" defaultValue={context.resilience?.notes ?? ""} />
-            </ActionForm>
-          ) : <EmptyState>Your role cannot maintain resilience records.</EmptyState>}
-        </Panel>
+        <TabsContent value="dependencies" className="grid gap-4 lg:grid-cols-2">
+          <SectionCard title="Business-service dependencies" description="Concentration feeds the illustrative risk factor">
+            {context.dependencies.length === 0 ? <EmptyState>No services mapped.</EmptyState> : (
+              <Table>
+                <TABLE_HEADERS labels={["Service", "Criticality", "Dependency", "Concentration", "Mapping"]} />
+                <TableBody>
+                  {context.dependencies.map((d) => (
+                    <TableRow key={`${d.vendor_id}-${d.service_id}`}>
+                      <TableCell>{d.service?.name ?? "Unknown"}</TableCell>
+                      <TableCell>{d.service?.criticality ?? "—"}</TableCell>
+                      <TableCell>{d.dependency_type}</TableCell>
+                      <TableCell>{d.concentration_pct === null ? "Not known" : `${d.concentration_pct}%`}</TableCell>
+                      <TableCell>
+                        {mayIntake ? (
+                          <ActionForm action={removeServiceMapping} submitLabel="Remove mapping" confirm="Remove this dependency mapping?">
+                            <Input type="hidden" name="vendorId" value={d.vendor_id} />
+                            <Input type="hidden" name="serviceId" value={d.service_id} />
+                          </ActionForm>
+                        ) : "Read only"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {mayIntake ? (
+              <ActionForm action={mapService} submitLabel="Map service">
+                <Input type="hidden" name="vendorId" value={vendor.id} />
+                <label htmlFor="serviceId">Business service</label>
+                <NativeSelect id="serviceId" name="serviceId" required>
+                  <NativeSelectOption value="">Select…</NativeSelectOption>
+                  {context.services.map((service) => <NativeSelectOption key={service.id} value={service.id}>{service.name}</NativeSelectOption>)}
+                </NativeSelect>
+                <label htmlFor="dependencyType">Dependency type</label>
+                <NativeSelect id="dependencyType" name="dependencyType" defaultValue="partial">
+                  <NativeSelectOption value="primary">Primary</NativeSelectOption>
+                  <NativeSelectOption value="partial">Partial</NativeSelectOption>
+                  <NativeSelectOption value="backup">Backup</NativeSelectOption>
+                </NativeSelect>
+                <label htmlFor="concentrationPct">Concentration % (optional)</label>
+                <Input id="concentrationPct" name="concentrationPct" type="number" min={0} max={100} />
+              </ActionForm>
+            ) : null}
+          </SectionCard>
 
-        <Panel title="Evidence register (metadata only)">
-          {context.evidence.length === 0 ? <EmptyState>No evidence metadata recorded.</EmptyState> : (
-            <table>
-              <TABLE_HEADERS labels={["Title", "Reference", "Valid until", "Status"]} />
-              <tbody>
-                {context.evidence.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.title}</td>
-                    <td>{e.filename_reference} <small>(reference only — no file stored)</small></td>
-                    <td>{formatDate(e.valid_until)}{e.valid_until && e.valid_until < today ? " — expired" : ""}</td>
-                    <td><StatusBadge status={e.status} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <ActionForm action={createEvidence} submitLabel="Add evidence metadata">
-            <input type="hidden" name="vendorId" value={vendor.id} />
-            <label htmlFor="evidenceTitle">Title</label>
-            <input id="evidenceTitle" name="title" required />
-            <label htmlFor="evidenceType">Type</label>
-            <input id="evidenceType" name="type" required placeholder="e.g. SOC 2 report" />
-            <label htmlFor="filenameReference">Filename / reference</label>
-            <input id="filenameReference" name="filenameReference" required />
-            <label htmlFor="evidenceOwner">Owner</label>
-            <input id="evidenceOwner" name="owner" />
-            <label htmlFor="validUntil">Valid until</label>
-            <input id="validUntil" name="validUntil" type="date" />
-          </ActionForm>
-          {mayReview ? (
-            <ActionForm action={reviewEvidence} submitLabel="Review evidence">
-              <input type="hidden" name="vendorId" value={vendor.id} />
-              <label htmlFor="evidenceId">Evidence item</label>
-              <select id="evidenceId" name="evidenceId" required>
-                <option value="">Select…</option>
-                {context.evidence.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
-              </select>
-              <label htmlFor="evidenceStatus">Review status</label>
-              <select id="evidenceStatus" name="status" defaultValue="verified">
-                <option value="submitted">Submitted</option>
-                <option value="verified">Verified</option>
-                <option value="rejected">Rejected</option>
-                <option value="clarification">Clarification requested</option>
-              </select>
-              <label htmlFor="reviewerNote">Reviewer rationale</label>
-              <textarea id="reviewerNote" name="reviewerNote" />
-            </ActionForm>
-          ) : null}
-        </Panel>
+          <SectionCard title="Resilience record" description="Maintained separately from cyber residual risk">
+            {mayIntake ? (
+              <ActionForm action={saveResilience} submitLabel="Save resilience record">
+                <Input type="hidden" name="vendorId" value={vendor.id} />
+                <label htmlFor="continuityPlanStatus">Continuity plan status</label>
+                <NativeSelect id="continuityPlanStatus" name="continuityPlanStatus" defaultValue={context.resilience?.continuity_plan_status ?? "none"}>
+                  <NativeSelectOption value="none">No plan</NativeSelectOption>
+                  <NativeSelectOption value="draft">Draft</NativeSelectOption>
+                  <NativeSelectOption value="approved">Approved</NativeSelectOption>
+                </NativeSelect>
+                <label htmlFor="lastExerciseDate">Last exercise date</label>
+                <Input id="lastExerciseDate" name="lastExerciseDate" type="date" defaultValue={context.resilience?.last_exercise_date ?? ""} />
+                <label htmlFor="lastExerciseOutcome">Exercise outcome</label>
+                <NativeSelect id="lastExerciseOutcome" name="lastExerciseOutcome" defaultValue={context.resilience?.last_exercise_outcome ?? ""}>
+                  <NativeSelectOption value="">Not recorded</NativeSelectOption>
+                  <NativeSelectOption value="passed">Passed</NativeSelectOption>
+                  <NativeSelectOption value="partial">Partial</NativeSelectOption>
+                  <NativeSelectOption value="failed">Failed</NativeSelectOption>
+                  <NativeSelectOption value="not_tested">Not tested</NativeSelectOption>
+                </NativeSelect>
+                <label htmlFor="rtoHours">RTO (hours)</label>
+                <Input id="rtoHours" name="rtoHours" type="number" min={0} defaultValue={context.resilience?.rto_hours ?? ""} />
+                <label htmlFor="resilienceNotes">Notes and gaps</label>
+                <Textarea id="resilienceNotes" name="notes" defaultValue={context.resilience?.notes ?? ""} />
+              </ActionForm>
+            ) : <EmptyState>Your role cannot maintain resilience records.</EmptyState>}
+          </SectionCard>
+        </TabsContent>
 
-        <Panel title="Assessments and history">
-          {context.assessments.length === 0 ? <EmptyState>No assessments issued.</EmptyState> : (
-            <ul>
-              {context.assessments.map((a) => (
-                <li key={a.id}>
-                  <Link href={`/assessments/${a.id}`}>Version {a.version}</Link> — <StatusBadge status={a.status} /> —
-                  {" "}due {formatDate(a.due_date)}
-                  {a.decision ? ` — decision: ${a.decision}` : ""}
-                </li>
+        <TabsContent value="evidence">
+          <SectionCard title="Evidence register" description="Metadata only — no file is uploaded or stored">
+            <nav className="tabs" aria-label="Evidence filters">
+              {evidenceTabs.map(([key, label]) => (
+                <Link key={key} href={`/vendors/${vendor.id}?evidence=${key}`} aria-current={evidenceFilter === key || (!evidenceFilter && key === "all") ? "page" : undefined}>
+                  {label}
+                </Link>
               ))}
-            </ul>
-          )}
-          <ActionForm action={scheduleReassessment} submitLabel="Set reassessment date">
-            <input type="hidden" name="vendorId" value={vendor.id} />
-            <label htmlFor="reassessmentDate">Next reassessment date</label>
-            <input id="reassessmentDate" name="date" type="date" defaultValue={vendor.next_reassessment_date ?? ""} />
-          </ActionForm>
-          {can(session.role, "assessment.issue") ? (
-            <>
-              <ActionForm action={issueAssessment} submitLabel="Issue assessment">
-                <input type="hidden" name="vendorId" value={vendor.id} />
-                <label htmlFor="issueDueDate">Due date</label>
-                <input id="issueDueDate" name="dueDate" type="date" required />
+            </nav>
+            {filteredEvidence.length === 0 ? <EmptyState>No evidence matches this filter.</EmptyState> : (
+              <Table>
+                <TABLE_HEADERS labels={["Title", "Reference", "Valid until", "Status"]} />
+                <TableBody>
+                  {filteredEvidence.map((e) => (
+                    <TableRow key={e.id}>
+                      <TableCell>{e.title}</TableCell>
+                      <TableCell>{e.filename_reference} <small>(reference only — no file stored)</small></TableCell>
+                      <TableCell>{formatDate(e.valid_until)}{e.valid_until && e.valid_until < today ? " — expired" : ""}</TableCell>
+                      <TableCell><StatusBadge status={e.status} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ActionForm action={createEvidence} submitLabel="Add evidence metadata">
+                <Input type="hidden" name="vendorId" value={vendor.id} />
+                <label htmlFor="evidenceTitle">Title</label>
+                <Input id="evidenceTitle" name="title" required />
+                <label htmlFor="evidenceType">Type</label>
+                <Input id="evidenceType" name="type" required placeholder="e.g. SOC 2 report" />
+                <label htmlFor="filenameReference">Filename / reference</label>
+                <Input id="filenameReference" name="filenameReference" required />
+                <label htmlFor="evidenceOwner">Owner</label>
+                <Input id="evidenceOwner" name="owner" />
+                <label htmlFor="validUntil">Valid until</label>
+                <Input id="validUntil" name="validUntil" type="date" />
               </ActionForm>
-              <ActionForm action={triggerReassessment} submitLabel="Trigger reassessment">
-                <input type="hidden" name="vendorId" value={vendor.id} />
-                <label htmlFor="triggerReason">Material change, incident or evidence expiry reason</label>
-                <textarea id="triggerReason" name="reason" required minLength={5} />
-                <label htmlFor="triggerDueDate">Due date (optional)</label>
-                <input id="triggerDueDate" name="dueDate" type="date" />
-              </ActionForm>
-            </>
-          ) : null}
-        </Panel>
+              {mayReview ? (
+                <ActionForm action={reviewEvidence} submitLabel="Review evidence">
+                  <Input type="hidden" name="vendorId" value={vendor.id} />
+                  <label htmlFor="evidenceId">Evidence item</label>
+                  <NativeSelect id="evidenceId" name="evidenceId" required>
+                    <NativeSelectOption value="">Select…</NativeSelectOption>
+                    {context.evidence.map((e) => <NativeSelectOption key={e.id} value={e.id}>{e.title}</NativeSelectOption>)}
+                  </NativeSelect>
+                  <label htmlFor="evidenceStatus">Review status</label>
+                  <NativeSelect id="evidenceStatus" name="status" defaultValue="verified">
+                    <NativeSelectOption value="submitted">Submitted</NativeSelectOption>
+                    <NativeSelectOption value="verified">Verified</NativeSelectOption>
+                    <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+                    <NativeSelectOption value="clarification">Clarification requested</NativeSelectOption>
+                  </NativeSelect>
+                  <label htmlFor="reviewerNote">Reviewer rationale</label>
+                  <Textarea id="reviewerNote" name="reviewerNote" />
+                </ActionForm>
+              ) : null}
+            </div>
+          </SectionCard>
+        </TabsContent>
 
-        <Panel title="Findings and actions">
-          {context.findings.length === 0 ? <EmptyState>No findings recorded.</EmptyState> : (
-            <ul>{context.findings.map((f) => <li key={f.id}><StatusBadge status={f.severity} /> {f.title} — {f.status}</li>)}</ul>
-          )}
-          <table>
-            <TABLE_HEADERS labels={["Action", "Owner", "Due", "Status"]} />
-            <tbody>
-              {context.actions.map((a) => (
-                <tr key={a.id}>
-                  <td>{a.title}</td>
-                  <td>{a.owner_name ?? "Unassigned"}</td>
-                  <td>{formatDate(a.due_date)}{a.due_date && a.due_date < today && a.status !== "done" ? " — overdue" : ""}</td>
-                  <td>
+        <TabsContent value="assessments">
+          <SectionCard title="Assessments and history" description="Versions are immutable once submitted or decided">
+            {context.assessments.length === 0 ? <EmptyState>No assessments issued.</EmptyState> : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {context.assessments.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <Link href={`/assessments/${a.id}`}>Version {a.version}</Link>
                     <StatusBadge status={a.status} />
-                    {session.role === "vendor_representative" ? (
-                      <ActionForm action={updateActionStatus} submitLabel="Update">
-                        <input type="hidden" name="actionId" value={a.id} />
-                        <input type="hidden" name="vendorId" value={vendor.id} />
-                        <select name="status" defaultValue={a.status}>
-                          <option value="open">Open</option>
-                          <option value="in_progress">In progress</option>
-                          <option value="done">Done</option>
-                        </select>
+                    <span className="muted">due {formatDate(a.due_date)}{a.decision ? ` · decision: ${a.decision}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="grid gap-4 lg:grid-cols-3">
+              <ActionForm action={scheduleReassessment} submitLabel="Set reassessment date">
+                <Input type="hidden" name="vendorId" value={vendor.id} />
+                <label htmlFor="reassessmentDate">Next reassessment date</label>
+                <Input id="reassessmentDate" name="date" type="date" defaultValue={vendor.next_reassessment_date ?? ""} />
+              </ActionForm>
+              {can(session.role, "assessment.issue") ? (
+                <>
+                  <ActionForm action={issueAssessment} submitLabel="Issue assessment">
+                    <Input type="hidden" name="vendorId" value={vendor.id} />
+                    <label htmlFor="issueDueDate">Due date</label>
+                    <Input id="issueDueDate" name="dueDate" type="date" required />
+                  </ActionForm>
+                  <ActionForm action={triggerReassessment} submitLabel="Trigger reassessment">
+                    <Input type="hidden" name="vendorId" value={vendor.id} />
+                    <label htmlFor="triggerReason">Reason (incident, material change, evidence expiry)</label>
+                    <Textarea id="triggerReason" name="reason" required minLength={5} />
+                    <label htmlFor="triggerDueDate">Due date (optional)</label>
+                    <Input id="triggerDueDate" name="dueDate" type="date" />
+                  </ActionForm>
+                </>
+              ) : null}
+            </div>
+          </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="followup">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SectionCard title="Findings" description="Severity-rated observations">
+              {context.findings.length === 0 ? <EmptyState>No findings recorded.</EmptyState> : (
+                <ul className="flex flex-col gap-2 text-sm">
+                  {context.findings.map((f) => <li key={f.id}><StatusBadge status={f.severity} /> {f.title} — {f.status}</li>)}
+                </ul>
+              )}
+              {can(session.role, "finding.create") ? (
+                <ActionForm action={createFinding} submitLabel="Add finding">
+                  <Input type="hidden" name="vendorId" value={vendor.id} />
+                  <label htmlFor="findingTitle">Title</label>
+                  <Input id="findingTitle" name="title" required minLength={3} />
+                  <label htmlFor="findingSeverity">Severity</label>
+                  <NativeSelect id="findingSeverity" name="severity" defaultValue="medium">
+                    <NativeSelectOption value="low">Low</NativeSelectOption><NativeSelectOption value="medium">Medium</NativeSelectOption>
+                    <NativeSelectOption value="high">High</NativeSelectOption><NativeSelectOption value="critical">Critical</NativeSelectOption>
+                  </NativeSelect>
+                  <label htmlFor="findingDescription">Impact description</label>
+                  <Textarea id="findingDescription" name="description" />
+                </ActionForm>
+              ) : null}
+            </SectionCard>
+
+            <SectionCard title="Remediation actions" description="Owned, due-dated follow-up work">
+              {context.actions.length === 0 ? <EmptyState>No actions recorded.</EmptyState> : (
+                <Table>
+                  <TABLE_HEADERS labels={["Action", "Owner", "Due", "Status"]} />
+                  <TableBody>
+                    {context.actions.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell>{a.title}</TableCell>
+                        <TableCell>{a.owner_name ?? "Unassigned"}</TableCell>
+                        <TableCell>{formatDate(a.due_date)}{a.due_date && a.due_date < today && a.status !== "done" ? " — overdue" : ""}</TableCell>
+                        <TableCell>
+                          <StatusBadge status={a.status} />
+                          {session.role === "vendor_representative" ? (
+                            <ActionForm action={updateActionStatus} submitLabel="Update">
+                              <Input type="hidden" name="actionId" value={a.id} />
+                              <Input type="hidden" name="vendorId" value={vendor.id} />
+                              <NativeSelect name="status" defaultValue={a.status}>
+                                <NativeSelectOption value="open">Open</NativeSelectOption>
+                                <NativeSelectOption value="in_progress">In progress</NativeSelectOption>
+                                <NativeSelectOption value="done">Done</NativeSelectOption>
+                              </NativeSelect>
+                            </ActionForm>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {can(session.role, "finding.create") ? (
+                <ActionForm action={createAction} submitLabel="Add action">
+                  <Input type="hidden" name="vendorId" value={vendor.id} />
+                  <label htmlFor="actionTitle">Action</label>
+                  <Input id="actionTitle" name="title" required />
+                  <label htmlFor="actionOwner">Owner</label>
+                  <Input id="actionOwner" name="ownerName" required />
+                  <label htmlFor="actionDue">Due date</label>
+                  <Input id="actionDue" name="dueDate" type="date" />
+                </ActionForm>
+              ) : null}
+            </SectionCard>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="exceptions">
+          <SectionCard title="Risk exceptions" description="Time-limited, human-decided exceptions">
+            {context.exceptions.length === 0 ? <EmptyState>No exceptions proposed.</EmptyState> : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {context.exceptions.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{e.title}</span>
+                    <StatusBadge status={e.status} />
+                    <span className="muted">expires {formatDate(e.expiry_date)}{e.expiry_date < today && e.status === "active" ? " — expired, review required" : ""}</span>
+                    {mayDecide && e.status === "proposed" ? (
+                      <ActionForm action={decideException} submitLabel="Decide">
+                        <Input type="hidden" name="exceptionId" value={e.id} />
+                        <Input type="hidden" name="vendorId" value={vendor.id} />
+                        <NativeSelect name="outcome" defaultValue="active">
+                          <NativeSelectOption value="active">Activate (time-limited)</NativeSelectOption>
+                          <NativeSelectOption value="retired">Retire</NativeSelectOption>
+                        </NativeSelect>
                       </ActionForm>
                     ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {can(session.role, "finding.create") ? (
-            <>
-              <ActionForm action={createFinding} submitLabel="Add finding">
-                <input type="hidden" name="vendorId" value={vendor.id} />
-                <label htmlFor="findingTitle">Title</label>
-                <input id="findingTitle" name="title" required minLength={3} />
-                <label htmlFor="findingSeverity">Severity</label>
-                <select id="findingSeverity" name="severity" defaultValue="medium">
-                  <option value="low">Low</option><option value="medium">Medium</option>
-                  <option value="high">High</option><option value="critical">Critical</option>
-                </select>
-                <label htmlFor="findingDescription">Impact description</label>
-                <textarea id="findingDescription" name="description" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {can(session.role, "exception.propose") ? (
+              <ActionForm action={proposeException} submitLabel="Propose exception">
+                <Input type="hidden" name="vendorId" value={vendor.id} />
+                <label htmlFor="exceptionTitle">Title</label>
+                <Input id="exceptionTitle" name="title" required />
+                <label htmlFor="exceptionRationale">Rationale</label>
+                <Textarea id="exceptionRationale" name="rationale" required />
+                <label htmlFor="exceptionControls">Compensating controls</label>
+                <Textarea id="exceptionControls" name="compensatingControls" />
+                <label htmlFor="exceptionExpiry">Expiry date</label>
+                <Input id="exceptionExpiry" name="expiryDate" type="date" required />
               </ActionForm>
-              <ActionForm action={createAction} submitLabel="Add action">
-                <input type="hidden" name="vendorId" value={vendor.id} />
-                <label htmlFor="actionTitle">Action</label>
-                <input id="actionTitle" name="title" required />
-                <label htmlFor="actionOwner">Owner</label>
-                <input id="actionOwner" name="ownerName" required />
-                <label htmlFor="actionDue">Due date</label>
-                <input id="actionDue" name="dueDate" type="date" />
-              </ActionForm>
-            </>
-          ) : null}
-        </Panel>
+            ) : null}
+          </SectionCard>
+        </TabsContent>
 
-        <Panel title="Risk exceptions">
-          {context.exceptions.length === 0 ? <EmptyState>No exceptions proposed.</EmptyState> : (
-            <ul>
-              {context.exceptions.map((e) => (
-                <li key={e.id}>
-                  <strong>{e.title}</strong> — <StatusBadge status={e.status} /> — expires {formatDate(e.expiry_date)}
-                  {e.expiry_date < today && e.status === "active" ? " — expired, review required" : ""}
-                  {mayDecide && e.status === "proposed" ? (
-                    <ActionForm action={decideException} submitLabel="Decide">
-                      <input type="hidden" name="exceptionId" value={e.id} />
-                      <input type="hidden" name="vendorId" value={vendor.id} />
-                      <select name="outcome" defaultValue="active">
-                        <option value="active">Activate (time-limited)</option>
-                        <option value="retired">Retire</option>
-                      </select>
-                    </ActionForm>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-          {can(session.role, "exception.propose") ? (
-            <ActionForm action={proposeException} submitLabel="Propose exception">
-              <input type="hidden" name="vendorId" value={vendor.id} />
-              <label htmlFor="exceptionTitle">Title</label>
-              <input id="exceptionTitle" name="title" required />
-              <label htmlFor="exceptionRationale">Rationale</label>
-              <textarea id="exceptionRationale" name="rationale" required />
-              <label htmlFor="exceptionControls">Compensating controls</label>
-              <textarea id="exceptionControls" name="compensatingControls" />
-              <label htmlFor="exceptionExpiry">Expiry date</label>
-              <input id="exceptionExpiry" name="expiryDate" type="date" required />
-            </ActionForm>
-          ) : null}
-        </Panel>
-
-        <Panel title="Activity history">
-          {context.audit.length === 0 ? <EmptyState>No recorded activity.</EmptyState> : (
-            <ul>
-              {context.audit.map((event) => (
-                <li key={event.id}>{event.action} — {formatDate(event.created_at)}</li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-    </>
+        <TabsContent value="activity">
+          <SectionCard title="Activity history" description="Recorded by real actions; never editable by ordinary users">
+            {context.audit.length === 0 ? <EmptyState>No recorded activity.</EmptyState> : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {context.audit.map((event) => (
+                  <li key={event.id} className="flex justify-between gap-4">
+                    <span>{event.action.replaceAll(".", " ")}</span>
+                    <span className="muted">{formatDate(event.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

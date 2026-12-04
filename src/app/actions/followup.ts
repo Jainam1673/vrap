@@ -9,7 +9,7 @@ import { writeAudit } from "@/lib/data/queries";
 import { actionError, actionSuccess, type ActionState } from "@/lib/action-state";
 
 const findingSchema = z.object({
-  vendorId: z.uuid(),
+  vendorId: z.guid(),
   title: z.string().trim().min(3),
   severity: z.enum(["low", "medium", "high", "critical"]),
   description: z.string().trim().optional(),
@@ -91,8 +91,8 @@ export async function updateActionStatus(_state: ActionState, formData: FormData
     const session = await requireSession();
     const parsed = z
       .object({
-        actionId: z.uuid(),
-        vendorId: z.uuid(),
+        actionId: z.guid(),
+        vendorId: z.guid(),
         status: z.enum(["open", "in_progress", "done"]),
       })
       .safeParse({
@@ -171,8 +171,8 @@ export async function decideException(_state: ActionState, formData: FormData): 
     const session = await requireSession("exception.decide");
     const parsed = z
       .object({
-        exceptionId: z.uuid(),
-        vendorId: z.uuid(),
+        exceptionId: z.guid(),
+        vendorId: z.guid(),
         outcome: z.enum(["active", "retired"]),
       })
       .safeParse({

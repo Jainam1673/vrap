@@ -1,40 +1,28 @@
-import Link from "next/link";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
 import { requireSession } from "@/lib/auth/require";
 import { signOut } from "@/app/actions/auth";
-
-const NAV = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/vendors", label: "Vendor register" },
-  { href: "/assessments", label: "Assessments" },
-  { href: "/services", label: "Business services" },
-  { href: "/actions", label: "Findings & actions" },
-  { href: "/exceptions", label: "Exceptions" },
-  { href: "/reports", label: "Reports" },
-  { href: "/status", label: "Project status" },
-];
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
+
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">VRAP</div>
-        <nav aria-label="Main navigation">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href}>{item.label}</Link>
-          ))}
-        </nav>
-        <div className="role">
-          <div>{session.displayName}</div>
-          <div>{session.role.replaceAll("_", " ")}</div>
-          <form action={signOut} style={{ marginTop: ".6rem" }}>
-            <button type="submit" className="secondary">Sign out</button>
-          </form>
-        </div>
-      </aside>
-      <main className="main">{children}</main>
-    </div>
+    <SidebarProvider>
+      <AppSidebar displayName={session.displayName} role={session.role} signOut={signOut} />
+      <SidebarInset>
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
+          <SidebarTrigger />
+          <Separator orientation="vertical" className="h-4" />
+          <div>
+            <div className="text-sm font-medium">VRAP workspace</div>
+            <div className="text-xs text-muted-foreground">Evidence-led vendor assurance</div>
+          </div>
+        </header>
+        <div className="p-4 md:p-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
