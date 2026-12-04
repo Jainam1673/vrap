@@ -1,5 +1,9 @@
 # VRAP — Vendor Risk Assessment Portal
 
+**Deployed production app:** https://vrap-jainam1673s-projects.vercel.app
+**Supabase project ref:** `mnnnwtrobkwnigtigzmg` (dedicated VRAP project, synthetic data only).
+
+
 VRAP is a local, academic prototype for third-party cybersecurity risk assessment and operational resilience. It links vendor profiles, business-service dependencies, questionnaire responses, evidence metadata, explainable risk calculations, resilience records, findings, exceptions, human decisions, and reassessment in one auditable workflow.
 
 **Status: greenfield local implementation.** The earlier project documents describe a prototype whose source was not present in this workspace, so this repository is being built from scratch. This documentation describes the intended design and setup; it does not claim that workflows, migrations, tests, or deployment have been verified.
