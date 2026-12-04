@@ -74,9 +74,15 @@ CI should install with `bun install --frozen-lockfile` and run checks through Bu
 
 ### Verification status in this workspace
 
-At the time these documents were written, the workspace contained only `AGENTS.md` and `package.json`. The scripts above are declared in `package.json` but were **not executed** here.
+The following were executed locally with Bun 1.4.4 and passed:
 
-Not verified: dependency install, typecheck, lint, tests, production build, migration replay, RLS policies, seed load, login flow, any end-to-end workflow, and any remote or deployment action. No claim is made that the application runs or that any test passes.
+- `bun install --frozen-lockfile`
+- `bun run typecheck` (no errors)
+- `bun run lint` (no errors)
+- `bun test` — 38 passing tests across scoring, evidence confidence, resilience, authorization and input validation
+- `bun run build` — Next.js 16.4.5 production build completed
+
+Not verified: migration replay, pgTAP RLS policies, seed load, login flow, any end-to-end workflow against a real database, and any remote or deployment action. No local PostgreSQL server, Supabase CLI stack or reachable development Supabase project was available, so database-dependent behavior remains untested. No remote project, repository or deployment was created or modified.
 
 ## Documentation
 
