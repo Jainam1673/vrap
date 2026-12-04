@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Next.js and build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Environment files: secrets stay local; only .env.example is committed
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Local Supabase state (never commit local database state)
+.supabase/
+supabase/.branches/
+supabase/.temp/
+
+# Test output and coverage
+coverage/
+
+# Caches
+.cache/
+.eslintcache
