@@ -20,7 +20,7 @@ export type InherentFactors = {
 
 export type FactorKey = keyof InherentFactors;
 
-export type RiskBandKey = 'low' | 'moderate' | 'elevated' | 'high' | 'critical';
+export type RiskBandKey = 'low' | 'medium' | 'high' | 'critical';
 
 /** A band covers scores >= previous band's max and < this band's max. */
 export interface RiskBand {
@@ -109,21 +109,19 @@ export const RISK_WEIGHTS = {
 export const CALCULATION_VERSION = 'illustrative-v1' as const;
 
 /**
- * Upper (exclusive) bounds. A factor score of 20 is 'moderate', not 'low'.
- * Bands: low <20, moderate <40, elevated <60, high <80, critical >=80.
+ * Upper (exclusive) bounds. Four documented bands:
+ * Low <40, Medium <60, High <80, Critical >=80.
  */
 export const RISK_BANDS = [
-  { key: 'low', max: 20 },
-  { key: 'moderate', max: 40 },
-  { key: 'elevated', max: 60 },
+  { key: 'low', max: 40 },
+  { key: 'medium', max: 60 },
   { key: 'high', max: 80 },
   { key: 'critical', max: 100 },
 ] as const satisfies readonly RiskBand[];
 
 export const RISK_BAND_LABELS: Readonly<Record<RiskBandKey, string>> = {
   low: 'Low inherent exposure',
-  moderate: 'Moderate inherent exposure',
-  elevated: 'Elevated inherent exposure',
+  medium: 'Medium inherent exposure',
   high: 'High inherent exposure',
   critical: 'Critical inherent exposure',
 };
@@ -396,7 +394,7 @@ export function calculateEvidenceConfidence(items: EvidenceItem[]): EvidenceConf
   if (score >= 80) {
     label = 'high';
   } else if (score >= 50) {
-    label = 'moderate';
+    label = 'medium';
   } else if (score >= 20) {
     label = 'low';
   } else {

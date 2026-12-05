@@ -6,7 +6,6 @@ import {
   BarChart3,
   Building2,
   ClipboardList,
-  Info,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -26,6 +25,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { can, type Role } from "@/lib/domain/authz";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -35,7 +35,6 @@ const NAV = [
   { href: "/actions", label: "Findings & actions", icon: ListChecks },
   { href: "/exceptions", label: "Exceptions", icon: ShieldAlert },
   { href: "/reports", label: "Reports", icon: BarChart3 },
-  { href: "/status", label: "Project status", icon: Info },
 ];
 
 export function AppSidebar({
@@ -44,10 +43,12 @@ export function AppSidebar({
   signOut,
 }: {
   displayName: string;
-  role: string;
+  role: Role;
   signOut: () => Promise<void>;
 }) {
   const pathname = usePathname();
+  const mayViewInternal = can(role, "report.view");
+  const visibleNav = NAV.filter((item) => item.href !== "/exceptions" && item.href !== "/reports" || mayViewInternal);
 
   return (
     <Sidebar collapsible="icon">
@@ -62,7 +63,7 @@ export function AppSidebar({
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV.map((item) => {
+              {visibleNav.map((item) => {
                 const Icon = item.icon;
                 return (
                   <SidebarMenuItem key={item.href}>

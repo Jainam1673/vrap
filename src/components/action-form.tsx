@@ -19,7 +19,7 @@ export function ActionForm({
 }) {
   const [state, formAction, pending] = useActionState(action, initialActionState);
   return (
-    <form action={formAction} className="stack">
+    <form action={formAction} className="flex flex-col gap-3">
       {children}
       {state.error ? (
         <Alert variant="destructive" role="alert">

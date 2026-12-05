@@ -49,6 +49,9 @@ export type DashboardData = {
   reassessmentsDue: VendorRow[];
   recentAudit: AuditEventRow[];
   riskTiers: Array<{ band: string; count: number }>;
+  riskPosture: Array<{ vendorId: string; name: string; score: number; band: string }>;
+  factorProfile: Array<{ key: string; label: string; average: number }>;
+  auditTrend: Array<{ date: string; count: number }>;
   resilienceWatch: Array<{ vendorId: string; name: string; status: string }>;
   openFindings: number;
   scoped: boolean;
@@ -87,13 +90,16 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
       reassessmentsDue: vendors.filter((v) => v.next_reassessment_date && v.next_reassessment_date <= today),
       recentAudit: [],
       riskTiers: [],
+      riskPosture: [],
+      factorProfile: [],
+      auditTrend: [],
       resilienceWatch: [],
       openFindings: 0,
       scoped: true,
     };
   }
 
-  const [vendors, assessments, actions, evidence, decisions, due, audit, scores, resilience, findings] = await Promise.all([
+  const [vendors, assessments, actions, evidence, decisions, due, audit, scores, resilience, findings, assessmentsForPosture, auditAll] = await Promise.all([
     unwrapList(supabase.from("vendor").select("*")),
     unwrapList(supabase.from("assessment").select("*, vendor(name)").in("status", ["draft", "vendor_complete"])),
     unwrapList(supabase.from("remediation_action").select("*, vendor(name)").in("status", ["open", "in_progress"])),
@@ -103,9 +109,16 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     unwrapList(
       supabase.from("audit_event").select("*").order("created_at", { ascending: false }).limit(12),
     ),
-    unwrapList(supabase.from("risk_score_record").select("inherent_band")),
+    unwrapList(
+      supabase
+        .from("risk_score_record")
+        .select("assessment_id, inherent_score, inherent_band")
+        .order("created_at", { ascending: false }),
+    ),
     unwrapList(supabase.from("resilience_record").select("vendor_id, readiness_status")),
     unwrapList(supabase.from("finding").select("id").neq("status", "closed")),
+    unwrapList(supabase.from("assessment").select("id, vendor_id")),
+    unwrapList(supabase.from("audit_event").select("created_at").order("created_at", { ascending: false }).limit(200)),
   ]);
 
   const tierCounts = new Map<string, number>();
@@ -114,6 +127,26 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     tierCounts.set(score.inherent_band, (tierCounts.get(score.inherent_band) ?? 0) + 1);
   }
   const byVendor = new Map(vendors.map((vendor) => [vendor.id, vendor.name]));
+
+  const factorDefinitions = [
+    ["service_criticality", "Service criticality"],
+    ["data_sensitivity", "Data sensitivity"],
+    ["system_access", "System access"],
+    ["geographic_exposure", "Geographic exposure"],
+  ] as const;
+  const factorProfile = factorDefinitions.map(([key, label]) => {
+    const total = vendors.reduce((sum, vendor) => sum + Number(vendor[key]), 0);
+    return { key, label, average: vendors.length ? Math.round((total / vendors.length) * 10) / 10 : 0 };
+  });
+
+  const auditCounts = new Map<string, number>();
+  for (const event of auditAll) {
+    const day = event.created_at.slice(0, 10);
+    auditCounts.set(day, (auditCounts.get(day) ?? 0) + 1);
+  }
+  const auditTrend = Array.from(auditCounts, ([date, count]) => ({ date: date.slice(5), count }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-14);
   const watch = resilience
     .filter((record) => record.readiness_status !== "ready")
     .map((record) => ({
@@ -132,15 +165,52 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     reassessmentsDue: due,
     recentAudit: audit,
     riskTiers: Array.from(tierCounts, ([band, count]) => ({ band, count })),
+    factorProfile,
+    auditTrend,
+    riskPosture: (() => {
+      const assessmentById = new Map(
+        (assessmentsForPosture ?? []).map((a) => [a.id, a.vendor_id]),
+      );
+      const seen = new Set<string>();
+      const posture: Array<{ vendorId: string; name: string; score: number; band: string }> = [];
+      for (const score of scores) {
+        if (score.inherent_score === null || !score.inherent_band) continue;
+        const vendorId = assessmentById.get(score.assessment_id);
+        if (!vendorId || seen.has(vendorId)) continue;
+        seen.add(vendorId);
+        posture.push({
+          vendorId,
+          name: byVendor.get(vendorId) ?? "Unknown vendor",
+          score: Number(score.inherent_score),
+          band: score.inherent_band,
+        });
+        if (posture.length === 8) break;
+      }
+      return posture;
+    })(),
     resilienceWatch: watch,
     openFindings: findings.length,
     scoped: false,
   };
 }
 
-export async function getVendors(): Promise<VendorRow[]> {
+export async function getVendors() {
   const supabase = await createClient();
-  return unwrapList(supabase.from("vendor").select("*").order("name"));
+  const [vendors, scores, assessments] = await Promise.all([
+    unwrapList(supabase.from("vendor").select("*").order("name")),
+    unwrapList(supabase.from("risk_score_record").select("assessment_id, inherent_score, inherent_band")),
+    unwrapList(supabase.from("assessment").select("id, vendor_id, version")),
+  ]);
+  return vendors.map((vendor) => {
+    const versions = assessments.filter((a) => a.vendor_id === vendor.id);
+    const latest = versions.sort((a, b) => b.version - a.version)[0];
+    const score = scores.find((s) => s.assessment_id === latest?.id);
+    return {
+      ...vendor,
+      riskScore: score?.inherent_score ?? null,
+      riskBand: score?.inherent_band ?? null,
+    };
+  });
 }
 
 export async function getVendor(id: string): Promise<VendorRow | null> {
@@ -237,15 +307,16 @@ export async function getAssessment(id: string) {
   if (!assessmentResult.data) return null;
   const assessmentRow = assessmentResult.data as AssessmentRow;
 
-  const [vendor, questions, responses, evidence, links, scores] = await Promise.all([
+  const [vendor, questions, responses, evidence, links, scores, dependencies] = await Promise.all([
     supabase.from("vendor").select("*").eq("id", assessmentRow.vendor_id).maybeSingle(),
     supabase.from("question").select("*").order("sort_order"),
     supabase.from("response").select("*").eq("assessment_id", id),
     supabase.from("evidence").select("*"),
     supabase.from("response_evidence").select("*"),
     supabase.from("risk_score_record").select("*").eq("assessment_id", id),
+    supabase.from("vendor_service_dependency").select("concentration_pct").eq("vendor_id", assessmentRow.vendor_id),
   ]);
-  const firstError = [vendor, questions, responses, evidence, links, scores].find((r) => r.error);
+  const firstError = [vendor, questions, responses, evidence, links, scores, dependencies].find((r) => r.error);
   if (firstError?.error) throw new Error(firstError.error.message);
 
   const questionRows = (questions.data ?? []) as QuestionRow[];
@@ -254,6 +325,10 @@ export async function getAssessment(id: string) {
   const linkRows = (links.data ?? []) as ResponseEvidenceRow[];
   return {
     assessment: assessmentRow,
+    maxConcentration: (dependencies.data ?? []).reduce(
+      (max, dependency) => Math.max(max, Number(dependency.concentration_pct ?? 0)),
+      0,
+    ),
     questions: questionRows,
     responses: questionRows.map((question) => {
       const response = responseRows.find((r) => r.question_id === question.id);

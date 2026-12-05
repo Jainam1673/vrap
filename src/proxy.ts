@@ -10,7 +10,6 @@ const PROTECTED_PREFIXES = [
   "/actions",
   "/exceptions",
   "/reports",
-  "/status",
 ];
 
 export async function proxy(request: NextRequest) {

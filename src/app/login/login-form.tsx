@@ -19,7 +19,7 @@ export function LoginForm() {
         </Field>
       </FieldGroup>
       <FieldDescription>
-        Accounts are created in Supabase Auth for this development project. The old demo persona picker is no longer used as an access control.
+        Use the development account assigned to your role. Access is enforced by Supabase Auth and database policies.
       </FieldDescription>
     </ActionForm>
   );

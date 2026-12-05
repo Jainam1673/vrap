@@ -49,18 +49,16 @@ describe('inherent risk formula and bands', () => {
     expect(Object.keys(RISK_WEIGHTS)).toHaveLength(5);
   });
 
-  it('documents five bands with tested upper bounds', () => {
-    expect(RISK_BANDS.map((band) => band.key)).toEqual(['low', 'moderate', 'elevated', 'high', 'critical']);
-    expect(RISK_BANDS.map((band) => band.max)).toEqual([20, 40, 60, 80, 100]);
+  it('documents four bands with tested upper bounds', () => {
+    expect(RISK_BANDS.map((band) => band.key)).toEqual(['low', 'medium', 'high', 'critical']);
+    expect(RISK_BANDS.map((band) => band.max)).toEqual([40, 60, 80, 100]);
   });
 
   it('assigns every boundary to the correct band', () => {
     expect(bandForScore(0).key).toBe('low');
-    expect(bandForScore(19.9).key).toBe('low');
-    expect(bandForScore(20).key).toBe('moderate');
-    expect(bandForScore(39.9).key).toBe('moderate');
-    expect(bandForScore(40).key).toBe('elevated');
-    expect(bandForScore(59.9).key).toBe('elevated');
+    expect(bandForScore(39.9).key).toBe('low');
+    expect(bandForScore(40).key).toBe('medium');
+    expect(bandForScore(59.9).key).toBe('medium');
     expect(bandForScore(60).key).toBe('high');
     expect(bandForScore(79.9).key).toBe('high');
     expect(bandForScore(80).key).toBe('critical');
@@ -97,7 +95,7 @@ describe('inherent risk formula and bands', () => {
   it('produces a reproducible, explainable breakdown', () => {
     const result = calculateInherentRisk(ALL_FIVE);
     expect(result.score).toBe(50);
-    expect(result.band?.key).toBe('elevated');
+    expect(result.band?.key).toBe('medium');
     expect(result.calculationVersion).toBe('illustrative-v1');
     expect(result.breakdown).toHaveLength(5);
     expect(result.breakdown[0]?.key).toBe('serviceCriticality');
@@ -118,7 +116,7 @@ describe('inherent risk formula and bands', () => {
       geographicExposure: 3,
     });
     expect(result.score).toBe(42.5);
-    expect(result.band?.key).toBe('elevated');
+    expect(result.band?.key).toBe('medium');
   });
 
   it('rejects 0, 6, fractional and NaN ratings without coercing them to zero', () => {
@@ -188,7 +186,7 @@ describe('residual risk', () => {
   it('reduces inherent risk by control effectiveness', () => {
     const result = calculateResidualRisk(60, 50);
     expect(result.score).toBe(30);
-    expect(result.band?.key).toBe('moderate');
+    expect(result.band?.key).toBe('low');
     expect(result.detail).toContain('Decision aid only');
   });
 

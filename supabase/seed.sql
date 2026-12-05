@@ -259,7 +259,7 @@ values
        "dependency_concentration": 9,
        "geographic_exposure": 4
      },
-     "band_thresholds": {"low": [0, 39], "moderate": [40, 59], "high": [60, 79], "critical": [80, 100]},
+     "band_thresholds": {"low": [0, 39], "medium": [40, 59], "high": [60, 79], "critical": [80, 100]},
      "na_policy": "N/A answers excluded from the aggregate",
      "note": "Decision aid only; not a certification or automatic approval."
    }'::jsonb,

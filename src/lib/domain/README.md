@@ -47,11 +47,10 @@ Bands are half-open intervals on the 0–100 scale:
 
 | Band | Range |
 | --- | --- |
-| `low` | score < 20 |
-| `moderate` | 20 ≤ score < 40 |
-| `elevated` | 40 ≤ score < 60 |
+| `low` | 0 ≤ score < 40 |
+| `medium` | 40 ≤ score < 60 |
 | `high` | 60 ≤ score < 80 |
-| `critical` | score ≥ 80 |
+| `critical` | 80 ≤ score ≤ 100 |
 
 `bandForScore` clamps out-of-range inputs to 0–100 and rejects non-finite
 values with a `RangeError`. Exactly 100 falls in `critical`.
@@ -100,7 +99,7 @@ No items means score 0, label `none`, and a reason explicitly stating
 **"assurance gap only"**. Freshness/completeness confidence is kept separate
 from control truth: missing or stale evidence never proves a control failed.
 
-Labels: `high` ≥ 80, `moderate` ≥ 50, `low` ≥ 20, otherwise `very low`, plus
+Evidence confidence labels (not risk bands): `high` ≥ 80, `medium` ≥ 50, `low` ≥ 20, otherwise `very low`, plus
 `none` for an empty set.
 
 ## Resilience readiness

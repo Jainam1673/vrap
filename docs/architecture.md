@@ -69,14 +69,14 @@ Rules:
 - Normal clients cannot insert, update, or delete audit events; RLS exposes only the minimum read access needed. If a narrowly scoped server-only privileged write is ever required, it must be independently authorized, documented, and tested, and must never be used for ordinary CRUD.
 - Do not copy unnecessary sensitive data into audit records.
 
-## Data-access migration strategy
+## Data-access architecture
 
-The documented prototype used Drizzle ORM. Because privileged PostgreSQL connections do not automatically carry the end user's Supabase JWT/RLS context, the target for user traffic is Supabase JS with user-scoped clients:
+The application uses one data-access pattern: Supabase JS through cookie-aware `@supabase/ssr` clients. Normal user reads and writes run with the authenticated user's context, so RLS is the authorization boundary. Drizzle is not used; the documented prototype's ORM approach was not retained because privileged connections would bypass the caller's JWT and RLS context.
 
-1. **Inventory** existing Drizzle queries and entities; map them to the agreed domain model without creating duplicate tables.
-2. **SQL migrations** under `supabase/migrations/` become the source of truth: tables, keys, constraints, indexes, and RLS policies, applied locally before any remote use.
-3. **User-scoped client** replaces each Drizzle query path with authorized Supabase JS calls, with allow and deny tests per operation.
-4. **Remove Drizzle** only after equivalent behavior and migration/RLS coverage exist. If a specific server-only use case remains, document the reason and prove its authorization model.
+1. **SQL migrations** under `supabase/migrations/` are the source of truth: tables, keys, constraints, indexes and RLS policies, applied locally first.
+2. **Server Components** load read-only data through `src/lib/data/queries.ts` using `createClient()` from `src/lib/supabase/server.ts`.
+3. **Server Actions** call `requireSession(permission)` before every mutation, validate input with Zod, and write audit events through trusted paths only.
+4. **Role and vendor assignment** come from `user_profile` and `user_vendor_assignment`, never from browser input.
 
 ## Test strategy
 
@@ -88,9 +88,8 @@ The documented prototype used Drizzle ORM. Because privileged PostgreSQL connect
 
 ## Known gaps
 
-- Greenfield workspace: at documentation time only `AGENTS.md` and `package.json` were present; no app code, migrations, seed data, or tests had been verified.
-- Scripts are declared but not confirmed to pass; no install, typecheck, lint, test, or build was executed for this documentation.
-- No Supabase project is linked; no remote project, repository, or deployment was created or modified.
-- Drizzle-to-Supabase-JS parity has not started; RLS policy coverage is a target, not a verified property.
-- Evidence remains metadata only: no private upload/storage, no malware scanning, no stored files.
-- Scoring is illustrative and pending validation; resilience readiness is designed as a separate record and is not yet a verified workflow.
+- Evidence remains metadata only: no private upload/storage, no malware scanning and no stored files.
+- Scoring bands and weights are illustrative and pending faculty/practitioner validation.
+- Remote deployment smoke testing covers sign-in, dashboard and vendor register; the full E2E suite runs locally.
+- No practitioner/user evaluation has been performed.
+

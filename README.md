@@ -47,7 +47,7 @@ Declared in `package.json` and invoked through Bun:
 1. Create a **dedicated development** Supabase project, separate from any production resource. Copy `.env.example` to an ignored `.env.local` and fill in the project URL and publishable key. Never commit `.env.local`.
 2. Apply committed migrations **locally first** with the Supabase CLI: `bunx supabase start`, then `bunx supabase db reset`. Reset replays `supabase/migrations/` against a clean local database and loads `supabase/seed.sql`.
 3. Only after local verification, apply the same migrations to the development project (for example `bunx supabase db push`). Do not point this at a production database. A deployment is not a migration.
-4. Create four fictional demo users in Supabase Auth for the local/development project: **Administrator**, **Reviewer**, **Approver**, and **Vendor Representative**. Use synthetic credentials stored only in a local password manager or ignored local file, never in this repository. The old persona picker is a demo convenience and must not be the sole access control: roles and vendor assignments are database-backed and checked server-side and by RLS.
+4. Create four fictional demo users in Supabase Auth for the local/development project: **Administrator**, **Reviewer**, **Approver**, and **Vendor Representative**. Use synthetic credentials stored only in a local password manager or ignored local file, never in this repository. Roles and vendor assignments are database-backed and checked server-side and by RLS.
 5. Load fictional `supabase/seed.sql` **only** into a disposable local/development database. Reseeding is destructive; never run it against production.
 
 Paths such as `supabase/migrations/` and `supabase/seed.sql` are the intended locations. Verify they exist before running these commands: when this documentation was written, migrations and seed data were still being created by other agents and were not yet present.
@@ -56,7 +56,7 @@ Paths such as `supabase/migrations/` and `supabase/seed.sql` are the intended lo
 
 Read this before changing anything:
 
-- **Authentication:** Supabase Auth replaces the demo persona picker. Sessions are verified server-side. Roles and vendor assignments come from trusted database-backed data, never from browser-supplied values.
+- **Authentication:** Supabase Auth verifies every session. Sessions are verified server-side. Roles and vendor assignments come from trusted database-backed data, never from browser-supplied values.
 - **Authorization:** RLS is mandatory and is the authorization boundary on every application table. The publishable key is public but is not authorization. No secret or service-role key is used in normal user paths.
 - **Evidence is metadata only:** title/type, filename reference, owner, validity date, link to an answer, review status, and freshness. There is **no upload, no private storage bucket, and no malware scanning**. A filename is a reference, not a stored or scanned file. Missing or stale evidence is an assurance gap, not proof a control is absent.
 - **Scores are provisional decision aids**, not certifications and not claims of legal or regulatory compliance. See [docs/risk-scoring.md](docs/risk-scoring.md).

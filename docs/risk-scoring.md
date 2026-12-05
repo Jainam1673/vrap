@@ -47,9 +47,8 @@ If any inherent factor is missing, unknown, or outside the inclusive range 1–5
 
 | Band | Inherent or residual score |
 | --- | --- |
-| Low | `0 <= score < 20` |
-| Moderate | `20 <= score < 40` |
-| Elevated | `40 <= score < 60` |
+| Low | `0 <= score < 40` |
+| Medium | `40 <= score < 60` |
 | High | `60 <= score < 80` |
 | Critical | `80 <= score <= 100` |
 
@@ -75,7 +74,7 @@ Evidence confidence is the average of per-item points computed from evidence met
 - An **expired** item (`valid_until` before the evaluation date) is capped at **20**.
 - An item **not linked** to an assessment response is capped at **50**.
 - With **no evidence metadata at all**, confidence is **0** with an explicit reason.
-- The displayed label is high (>=80), moderate (>=50), low (>=20), or very low (<20).
+- Evidence confidence uses its own labels: high (>=80), medium (>=50), low (>=20), very low (<20); these are not risk bands.
 
 Missing or expired evidence is an **assurance gap only**. It must not be treated as proof that a control is absent, must not silently reduce inherent risk, and must not automatically fail a control. Reviewer judgment is required where evidence is ambiguous. Caps are configurable and documented with the calculation version.
 
@@ -91,7 +90,7 @@ Pure functions with Bun tests (`bun test`), including:
 - Ratings 1 and 5 map to 0 and 100; values 0, 6, non-numeric, and missing inputs are rejected or produce `null` with an explicit missing/invalid list.
 - Missing inherent factor yields `null` and never zero.
 - N/A responses are excluded from the control-effectiveness denominator; all-N/A yields `null`.
-- Band edges: 0, 19.99/20, 39.99/40, 59.99/60, 79.99/80, 100.
+- Band edges: 0, 39.99/40, 59.99/60, 79.99/80, 100.
 - Control effectiveness 0 and 100 produce clamped residual values; no result is below 0 or above 100.
 - Null inherent or control effectiveness propagates to a null residual with reasons.
 - Evidence caps for unlinked and expired/stale evidence, and no conversion of an assurance gap into a control failure.
