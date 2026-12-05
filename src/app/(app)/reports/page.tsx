@@ -11,7 +11,7 @@ import {
   Surface,
   TableBodyRows,
 } from "@/components/system";
-import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { getReportSummary, isConfigured } from "@/lib/data/queries";
 import { requireSession } from "@/lib/auth/require";
@@ -74,7 +74,6 @@ export default async function ReportsPage() {
           <EmptyPanel>No vendors are visible.</EmptyPanel>
         ) : (
           <DataTable>
-            <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Vendor</TableHead>
@@ -95,7 +94,6 @@ export default async function ReportsPage() {
                   </TableRow>
                 ))}
               </TableBodyRows>
-            </Table>
           </DataTable>
         )}
         <FinePrint>Use your browser&apos;s print command for a paper or PDF copy. Scores are decision aids; they do not certify compliance.</FinePrint>
