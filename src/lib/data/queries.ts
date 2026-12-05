@@ -52,6 +52,8 @@ export type DashboardData = {
   riskPosture: Array<{ vendorId: string; name: string; score: number; band: string }>;
   factorProfile: Array<{ key: string; label: string; average: number }>;
   auditTrend: Array<{ date: string; count: number }>;
+  vendorFactors: Array<{ id: string; name: string; serviceCriticality: number; dataSensitivity: number; systemAccess: number; geographicExposure: number; band: string | null }>;
+  generatedAt: string;
   resilienceWatch: Array<{ vendorId: string; name: string; status: string }>;
   openFindings: number;
   scoped: boolean;
@@ -93,7 +95,9 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
       riskPosture: [],
       factorProfile: [],
       auditTrend: [],
+      vendorFactors: [],
       resilienceWatch: [],
+      generatedAt: new Date().toISOString(),
       openFindings: 0,
       scoped: true,
     };
@@ -147,6 +151,25 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
   const auditTrend = Array.from(auditCounts, ([date, count]) => ({ date: date.slice(5), count }))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-14);
+  const assessmentById = new Map(
+    (assessmentsForPosture ?? []).map((a) => [a.id, a.vendor_id]),
+  );
+  const bandByVendor = new Map<string, string>();
+  for (const score of scores) {
+    if (!score.inherent_band) continue;
+    const vendorId = assessmentById.get(score.assessment_id);
+    if (vendorId) bandByVendor.set(vendorId, score.inherent_band);
+  }
+  const vendorFactors = vendors.map((vendor) => ({
+    id: vendor.id,
+    name: vendor.name,
+    serviceCriticality: Number(vendor.service_criticality),
+    dataSensitivity: Number(vendor.data_sensitivity),
+    systemAccess: Number(vendor.system_access),
+    geographicExposure: Number(vendor.geographic_exposure),
+    band: bandByVendor.get(vendor.id) ?? null,
+  }));
+
   const watch = resilience
     .filter((record) => record.readiness_status !== "ready")
     .map((record) => ({
@@ -167,10 +190,9 @@ export async function getDashboardData(role: Role): Promise<DashboardData> {
     riskTiers: Array.from(tierCounts, ([band, count]) => ({ band, count })),
     factorProfile,
     auditTrend,
+    vendorFactors,
+    generatedAt: new Date().toISOString(),
     riskPosture: (() => {
-      const assessmentById = new Map(
-        (assessmentsForPosture ?? []).map((a) => [a.id, a.vendor_id]),
-      );
       const seen = new Set<string>();
       const posture: Array<{ vendorId: string; name: string; score: number; band: string }> = [];
       for (const score of scores) {

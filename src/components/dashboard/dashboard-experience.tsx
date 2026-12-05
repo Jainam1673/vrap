@@ -232,6 +232,93 @@ function RiskPosture({ data, reduced }: { data: DashboardData; reduced: boolean 
   );
 }
 
+function PrioritySignals({ data }: { data: DashboardData }) {
+  const criticalVendors = data.riskPosture.filter((item) => item.band === "critical" || item.band === "high").length;
+  const signals = [
+    { level: "critical", label: "High / critical vendor scores", count: criticalVendors, href: "/vendors?risk=high" },
+    { level: "high", label: "Overdue assessments", count: data.overdueAssessments.length, href: "/assessments" },
+    { level: "high", label: "Overdue remediation actions", count: data.overdueActions.length, href: "/actions" },
+    { level: "medium", label: "Evidence needing attention", count: data.staleEvidence.length, href: "/vendors" },
+    { level: "medium", label: "Awaiting approver decision", count: data.pendingDecisions.length, href: "/assessments" },
+    { level: "low", label: "Resilience gaps", count: data.resilienceWatch.length, href: "/vendors" },
+  ];
+  return (
+    <section className={styles.commandStrip} data-reveal aria-label="Priority signals">
+      <div className={styles.commandHead}>
+        <div>
+          <p className={styles.commandKicker}>Triage board</p>
+          <h2 className={styles.commandTitle}>Priority signals</h2>
+        </div>
+        <span className={styles.commandMeta}>Ranked by severity · click to investigate</span>
+      </div>
+      <ul className={styles.signalList}>
+        {signals.map((signal) => (
+          <li key={signal.label} className={styles.signalRow}>
+            <Link href={signal.href} className={styles.signalLink}>
+              <span className={`${styles.signalDot} ${styles[`dot_${signal.level}`]}`} aria-hidden="true" />
+              <span className={styles.signalLevel}>{signal.level}</span>
+              <span className={styles.signalLabel}>{signal.label}</span>
+              <span className={styles.signalCount}>{signal.count}</span>
+              <ArrowUpRight data-icon="inline-end" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function VendorMatrix({ data }: { data: DashboardData }) {
+  if (data.vendorFactors.length === 0 || data.scoped) return null;
+  const columns = [
+    ["serviceCriticality", "Service"],
+    ["dataSensitivity", "Data"],
+    ["systemAccess", "Access"],
+    ["geographicExposure", "Geo"],
+  ] as const;
+  return (
+    <section className={`${styles.card} ${styles.cardWide}`} data-reveal>
+      <div className={styles.cardHead}>
+        <div>
+          <p className={styles.eyebrow}>Exposure matrix</p>
+          <h2 className={styles.cardTitle}>Vendor factor heatmap</h2>
+        </div>
+        <Badge variant="outline">1 = low · 5 = high</Badge>
+      </div>
+      <div className={styles.matrixWrap}>
+        <table className={styles.matrix}>
+          <thead>
+            <tr>
+              <th scope="col">Vendor</th>
+              {columns.map(([, label]) => <th key={label} scope="col">{label}</th>)}
+              <th scope="col">Band</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.vendorFactors.map((vendor) => (
+              <tr key={vendor.id}>
+                <th scope="row">
+                  <Link href={`/vendors/${vendor.id}`} className="underline">{vendor.name}</Link>
+                </th>
+                {columns.map(([key]) => {
+                  const value = vendor[key];
+                  return (
+                    <td key={key}>
+                      <span className={styles.heatCell} data-level={value} aria-label={`${value} of 5`}>{value}</span>
+                    </td>
+                  );
+                })}
+                <td>{vendor.band ? <StatusPill status={vendor.band} /> : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.finePrint}>Numbers are shown alongside intensity; colour is never the only signal.</p>
+    </section>
+  );
+}
+
 function AnalyticsGrid({ data }: { data: DashboardData }) {
   const attention = [
     { key: "evidence", label: "Evidence", value: data.staleEvidence.length },
@@ -464,12 +551,16 @@ export function DashboardExperience({ data, role }: { data: DashboardData; role:
         </div>
         <div className={styles.heroFoot}>
           <span>Role · {role.replaceAll("_", " ")}</span>
+          <span>Data as of {new Date(data.generatedAt).toISOString().slice(11, 16)} UTC</span>
           <span className={styles.scrollCue} aria-hidden="true">Scroll to explore ↓</span>
         </div>
       </header>
 
+      <PrioritySignals data={data} />
+
       <main className={styles.grid}>
         <RiskPosture data={data} reduced={reduced} />
+        <VendorMatrix data={data} />
         <AnalyticsGrid data={data} />
         <QueueSection data={data} />
         <EvidenceSection data={data} />
